@@ -161,7 +161,7 @@ function Shell() {
   const queried = useLiveQuery(async () => {
     if (!ready) return undefined;
     try {
-      return await db.transaction('r',db.tables,async()=>({
+      return await db.transaction('r', db.tables, async () => ({
         lots: await db.inventoryLots.toArray(),
         favorites: await db.favorites.toArray(),
         plans: await db.mealPlans.orderBy('createdAt').reverse().toArray(),
@@ -1400,8 +1400,8 @@ function SettingsPage(s: State) {
             </h2>
             <p>拾味 0.4.0 · {catalogVersion}</p>
             <p>
-              {sourceRecipes.length} 道有出处菜谱 · {ingredients.length} 项标准食材 ·{' '}
-              {recipes.length} 道精细开发配方
+              {sourceRecipes.length} 道有出处菜谱 · {ingredients.length} 项食材 · {recipes.length}{' '}
+              道精细开发配方
             </p>
             <p className="notice">
               粗略菜谱保留 HowToCook

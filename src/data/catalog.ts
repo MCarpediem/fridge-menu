@@ -1,5 +1,6 @@
 import type { Category, Ingredient, Recipe, Role, Resource } from '../domain/types';
-export const catalogVersion = 'demo-2026.12.22.3';
+import sourceRecipeData from './source-recipes.json';
+export const catalogVersion = 'demo-2026.12.22.4';
 export const nutritionSources = [
   {
     id: 'demo-estimates',
@@ -70,10 +71,14 @@ const groups: [Category, [string, string, number | null, string?][]][] = [
       ['chicken', '鸡胸肉', 120],
       ['thigh', '去骨鸡腿肉', 144],
       ['pork', '猪瘦肉', 143],
-      ['belly', '五花肉', 395],
+      ['pork-tenderloin', '猪里脊', null, '猪里脊肉、里脊猪肉'],
+      ['pork-trotter', '猪蹄', null],
+      ['pork-hock', '猪前肘', null, '猪前肘肉'],
+      ['pork-skin', '猪皮', null],
+      ['belly', '五花肉', 395, '猪五花肉'],
       ['beef', '牛瘦肉', 125],
       ['ribs', '猪排骨可食部', 264],
-      ['mince', '猪肉末', 220],
+      ['mince', '猪肉末', 220, '猪肉馅'],
       ['duck', '去皮鸭肉', 201],
       ['ham', '火腿', 145],
     ],
@@ -195,8 +200,9 @@ const units: Record<string, [string, number]> = {
   milk: ['袋', 250],
   bread: ['片', 30],
 };
-export const ingredients: Ingredient[] = groups.flatMap(([category, rows]) =>
+export const standardIngredients: Ingredient[] = groups.flatMap(([category, rows]) =>
   rows.map(([id, name, kcal, aliases]) => ({
+    catalogOrigin: 'standard' as const,
     id,
     name,
     category,
@@ -218,6 +224,32 @@ export const ingredients: Ingredient[] = groups.flatMap(([category, rows]) =>
             : [],
   })),
 );
+// Both modes use one catalogue. Recipe-only names have stable IDs and unknown
+// nutrition rather than being searchable in only one mode or treated as zero kcal.
+const knownNames = new Set(standardIngredients.flatMap((i) => [i.name, ...i.aliases]));
+const recipeOnlyNames = [
+  ...new Set(
+    sourceRecipeData.flatMap((r) =>
+      r.ingredients.filter((i) => i.kind === 'food').map((i) => i.name),
+    ),
+  ),
+].filter((name) => name.length > 0 && name.length <= 80 && !knownNames.has(name));
+export const ingredients: Ingredient[] = [
+  ...standardIngredients,
+  ...recipeOnlyNames.map((name) => ({
+    id: `source:${name}`,
+    name,
+    aliases: [],
+    category: '其他' as const,
+    state: 'unknown' as const,
+    kcalPer100g: null,
+    nutritionSourceId: null,
+    unitConversions: [],
+    allergenTags: [],
+    containsIngredientIds: [],
+    catalogOrigin: 'recipe' as const,
+  })),
+];
 export const ingredientMap = Object.fromEntries(ingredients.map((i) => [i.id, i]));
 export const mushroomIngredients = [
   'mushroom',

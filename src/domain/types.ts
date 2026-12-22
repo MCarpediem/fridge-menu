@@ -2,11 +2,12 @@ export type Category = '蔬菜' | '肉禽' | '水产' | '蛋奶豆' | '主食' |
 export type Resource = 'cook' | 'burner' | 'wok' | 'riceCooker' | 'oven' | 'pot';
 export type Role = 'completeMeal' | 'staple' | 'protein' | 'vegetable' | 'soup';
 export interface Ingredient {
+  catalogOrigin?: 'standard' | 'recipe';
   id: string;
   name: string;
   aliases: string[];
   category: Category;
-  state: 'raw' | 'cooked' | 'readyToEat';
+  state: 'raw' | 'cooked' | 'readyToEat' | 'unknown';
   kcalPer100g: number | null;
   nutritionSourceId: string | null;
   unitConversions: { unit: string; grams: number; estimated: boolean }[];

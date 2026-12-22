@@ -13,26 +13,12 @@ export const sourceRecipes: SourceRecipe[] = sourceRecipeSchema
     })),
   }));
 export const sourceRecipeMap = Object.fromEntries(sourceRecipes.map((r) => [r.id, r]));
-export const sourceFoodIngredients = [
-  ...new Map(
-    sourceRecipes.flatMap((r) =>
-      r.ingredients
-        .filter((i) => i.kind === 'food')
-        .map(
-          (i) =>
-            [
-              ingredientKey(i),
-              {
-                name: i.ingredientId ? ingredientMap[i.ingredientId]?.name || i.name : i.name,
-                ingredientId: i.ingredientId,
-              },
-            ] as const,
-        ),
-    ),
-  ).values(),
-];
 export function ingredientKey(i: Pick<SourceIngredient, 'ingredientId' | 'name'>) {
-  return i.ingredientId || `name:${i.name.replace(/\s/g, '').toLowerCase()}`;
+  return (
+    i.ingredientId ||
+    resolveIngredientName(i.name)?.id ||
+    `name:${i.name.replace(/\s/g, '').toLowerCase()}`
+  );
 }
 export interface RecipeHit {
   recipe: SourceRecipe;
@@ -68,6 +54,7 @@ export function retrieveRecipes(input: {
         active.some(
           (i) =>
             !i.ingredientId ||
+            ingredientMap[i.ingredientId]?.catalogOrigin === 'recipe' ||
             ingredientMap[i.ingredientId]?.allergenTags.some((tag) =>
               input.allergens!.includes(tag),
             ),

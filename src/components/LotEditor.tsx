@@ -86,7 +86,7 @@ export function LotEditor({
         {!selected && (
           <div className="ingredient-suggestions">
             {searchIngredients(name)
-              .slice(0, 12)
+              .slice(0, 30)
               .map((i) => (
                 <button
                   type="button"
@@ -98,7 +98,13 @@ export function LotEditor({
                   }}
                 >
                   {i.name}
-                  <small>{i.state === 'cooked' ? '熟重' : i.category}</small>
+                  <small>
+                    {i.catalogOrigin === 'recipe'
+                      ? '菜谱食材'
+                      : i.state === 'cooked'
+                        ? '熟重'
+                        : i.category}
+                  </small>
                 </button>
               ))}
           </div>
@@ -150,13 +156,16 @@ export function LotEditor({
         )}
         {ingredient && ingredient.kcalPer100g === null && (
           <p className="field-note">
-            该食材暂未收录热量数据，精细模式可在热量不限时使用；不会把未知热量算作 0。
+            该食材可记录数量，但暂未收录热量数据；相关菜谱只能在热量不限时参与精细计算，不会把未知热量算作
+            0。
           </p>
         )}
         <p className="field-note">
-          {ingredient?.state === 'cooked'
-            ? '此条目按熟重记录。'
-            : '默认记录可食部生重；调味品等按商品状态记录。'}
+          {ingredient?.state === 'unknown'
+            ? '该名称来自菜谱，请按食材实际生熟状态填写可食重量。'
+            : ingredient?.state === 'cooked'
+              ? '此条目按熟重记录。'
+              : '默认记录可食部生重；调味品等按商品状态记录。'}
           数量留空表示未知，0 表示已用完。
         </p>
         <label>

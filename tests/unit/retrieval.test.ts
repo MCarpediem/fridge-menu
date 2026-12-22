@@ -48,7 +48,9 @@ describe('具体菜谱检索', () => {
     expect(ingredientKey({ name: '熟米饭', ingredientId: 'cooked-rice' })).not.toBe(
       ingredientKey({ name: '生米', ingredientId: 'rice' }),
     );
-    expect(ingredientKey({ name: ' 蒜苔 ', ingredientId: null })).toBe('name:蒜苔');
+    expect(ingredientKey({ name: ' 蒜苔 ', ingredientId: null })).toBe(
+      ingredientKey({ name: '蒜苔', ingredientId: 'source:蒜苔' }),
+    );
   });
   it('来源、许可与步骤完整，所有具体菜谱 ID 唯一', () => {
     expect(sourceRecipes.length).toBeGreaterThanOrEqual(300);

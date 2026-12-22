@@ -7,12 +7,7 @@ import {
   findIngredientsByName,
   mushroomIngredients,
 } from '../data/catalog';
-import {
-  ingredientKey,
-  retrieveRecipes,
-  sourceRecipes,
-  sourceFoodIngredients,
-} from '../domain/retrieval';
+import { ingredientKey, retrieveRecipes, sourceRecipes } from '../domain/retrieval';
 import type { RoughIngredient, RoughMenu } from '../domain/source-types';
 import type { Favorite, Lot } from '../domain/types';
 import { db } from '../db/database';
@@ -134,18 +129,12 @@ export function RoughHome({
     'zucchini',
     'pumpkin',
   ];
-  const standardChoices = searchIngredients(query)
-    .filter((i) => !['调味品', '其他'].includes(i.category))
-    .map((i) => ({ name: i.name, ingredientId: i.id }));
+  const standardChoices = searchIngredients(query).map((i) => ({
+    name: i.name,
+    ingredientId: i.id,
+  }));
   const choices = query
-    ? [
-        ...new Map(
-          [
-            ...standardChoices,
-            ...sourceFoodIngredients.filter((i) => i.name.includes(query.trim())),
-          ].map((i) => [ingredientKey(i), i]),
-        ).values(),
-      ].slice(0, 30)
+    ? standardChoices.slice(0, 30)
     : common.map((id) => ({ name: ingredients.find((i) => i.id === id)!.name, ingredientId: id }));
   function toggle(name: string, ingredientId: string | null) {
     action(() => toggleRoughIngredient({ name, ingredientId }));
