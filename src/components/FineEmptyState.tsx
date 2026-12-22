@@ -6,6 +6,7 @@ import { grams, localDate, type Conditions, type Lot, type Menu } from '../domai
 import { roughIngredientsFromInventory } from '../services/rough';
 import { Modal } from './Modal';
 import { requiredDishCount, fineMenuSizeText } from '../domain/meal-size';
+import { mealBalanceText } from '../domain/meal-balance';
 export function FineEmptyState({
   result,
   conditions,
@@ -70,6 +71,7 @@ export function FineEmptyState({
           <p className="fine-size-label">
             {example.menu.servings} 人份 · {fineMenuSizeText(example.menu.recipes)}
           </p>
+          <p className="meal-balance">{mealBalanceText(example.menu.recipes)}</p>
           {gaps!.matchedMain.length > 0 && (
             <p>
               能用上：{gaps!.matchedMain.map((m) => ingredientMap[m.ingredientId].name).join('、')}

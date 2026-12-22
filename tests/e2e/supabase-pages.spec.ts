@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import type { Backup } from '../../src/services/storage';
 test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', async ({ page }) => {
   const owner = '11111111-1111-4111-8111-111111111111';
   let payload: unknown = null,
     revision = 0,
+    dataEpoch = 0,
     apiCalls = 0;
   const token = {
     access_token: 'test-access-token',
@@ -53,7 +55,7 @@ test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', a
       await route.fulfill({
         status: 200,
         headers,
-        body: revision ? JSON.stringify({ payload, revision, data_epoch: 0 }) : 'null',
+        body: revision ? JSON.stringify({ payload, revision, data_epoch: dataEpoch }) : 'null',
       });
       return;
     }
@@ -61,6 +63,7 @@ test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', a
       const body = route.request().postDataJSON();
       expect(body.p_expected_revision).toBe(revision);
       payload = body.p_payload;
+      dataEpoch = body.p_data_epoch;
       revision++;
       await route.fulfill({ status: 200, headers, body: JSON.stringify(revision) });
       return;
@@ -75,6 +78,17 @@ test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', a
   await expect(page.getByText('已选 1 种')).toBeVisible();
   await page.reload();
   await expect(page.getByText('已选 1 种')).toBeVisible();
+  await page.getByRole('button', { name: /^精细菜谱/ }).click();
+  await page.getByRole('button', { name: /先用演示食材试试看/ }).click();
+  await page.getByRole('button', { name: '移除鸡蛋', exact: true }).click();
+  await page.getByRole('button', { name: '确认移除', exact: true }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect((payload as Backup).inventoryLots.some((l) => l.ingredientId === 'egg')).toBe(false);
+  expect((payload as Backup).roughIngredients).toHaveLength(1);
+  await page.reload();
+  await page.getByRole('button', { name: /展开其余/ }).click();
+  await expect(page.getByRole('button', { name: '移除鸡胸肉', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '移除鸡蛋', exact: true })).toHaveCount(0);
   await page.goto('http://127.0.0.1:4174/fridge-menu/#/settings');
   await expect(page.getByText('pages@example.com', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '退出登录' }).click();

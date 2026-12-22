@@ -3,6 +3,7 @@ import type { Menu } from '../domain/types';
 import { grams } from '../domain/types';
 import { ingredientMap } from '../data/catalog';
 import { fineMenuSizeText } from '../domain/meal-size';
+import { mealBalanceText } from '../domain/meal-balance';
 export function MenuCard({
   menu,
   index,
@@ -64,6 +65,9 @@ export function MenuCard({
           {menu.servings} 人份 · {fineMenuSizeText(menu.recipes)}
         </p>
         <h3>{menu.recipes.map((r) => r.name).join(' + ')}</h3>
+        {mealBalanceText(menu.recipes) && (
+          <p className="meal-balance">{mealBalanceText(menu.recipes)}</p>
+        )}
         <div className="meal-stats">
           <strong>
             约 {Math.round(menu.kcal / menu.servings)} <small>千卡 / 人</small>

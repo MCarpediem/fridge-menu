@@ -36,6 +36,31 @@ export async function deleteLot(id: string, database = db) {
     await bump(database);
   });
 }
+export async function deleteIngredientLots(
+  ingredientId: string | null,
+  customName: string,
+  expected: { id: string; revision: number }[],
+  database = db,
+) {
+  if (isAccountDatabase(database))
+    return accountCommand('deleteIngredientLots', { ingredientId, customName, expected });
+  await database.transaction('rw', database.inventoryLots, database.meta, async () => {
+    const lots = (await database.inventoryLots.toArray()).filter((l) =>
+      ingredientId !== null
+        ? l.ingredientId === ingredientId
+        : l.ingredientId === null && l.customName === customName,
+    );
+    if (
+      !lots.length ||
+      lots.length !== expected.length ||
+      new Set(expected.map((l) => l.id)).size !== expected.length ||
+      lots.some((l) => !expected.some((e) => e.id === l.id && e.revision === l.revision))
+    )
+      throw Error('库存已变化，请重新核对后移除');
+    await database.inventoryLots.bulkDelete(lots.map((l) => l.id));
+    await bump(database);
+  });
+}
 export async function mapCustomIngredient(
   name: string,
   ingredientId: string,

@@ -2,6 +2,7 @@ import { ingredientMap } from '../data/catalog';
 import { ingredientKey, sourceRecipes } from './retrieval';
 import type { RoughIngredient, RoughMenu, SourceIngredient, SourceRecipe } from './source-types';
 import { requiredDishCount } from './meal-size';
+import { isMeatIngredient } from './meal-balance';
 
 // Aromatics are listed for checking, never counted as large amounts of vegetables.
 const aromaticIds = new Set(['garlic', 'ginger', 'scallion', 'cilantro']);
@@ -64,6 +65,7 @@ interface Candidate {
   staple: boolean;
   protein: boolean;
   vegetable: boolean;
+  matchedMeats: Set<string>;
 }
 function candidate(recipe: SourceRecipe, selected: Set<string>): Candidate {
   const food = unique(menuFoodIngredients(recipe)),
@@ -81,7 +83,24 @@ function candidate(recipe: SourceRecipe, selected: Set<string>): Candidate {
         ['肉禽', '水产', '蛋奶豆'].includes(ingredientMap[i.ingredientId || '']?.category),
     ),
     vegetable: food.some((i) => ingredientMap[i.ingredientId || '']?.category === '蔬菜'),
+    matchedMeats: new Set(
+      food
+        .filter((i) => selected.has(ingredientKey(i)) && isMeatIngredient(i.ingredientId))
+        .map(ingredientKey),
+    ),
   };
+}
+function meatFit(group: Candidate[], selected: RoughIngredient[], target: number | null) {
+  const desired = Math.min(
+    new Set(selected.filter((i) => isMeatIngredient(i.ingredientId)).map(ingredientKey)).size,
+    Math.ceil((target ?? 2) / 2),
+    2,
+  );
+  const mains = group.filter(
+    (c) =>
+      c.recipe.category !== '汤羹' && !/汤(?:羹)?$/.test(c.recipe.name) && c.matchedMeats.size > 0,
+  );
+  return Math.min(desired, mains.length, new Set(mains.flatMap((c) => [...c.matchedMeats])).size);
 }
 function assess(
   group: Candidate[],
@@ -121,9 +140,6 @@ function assess(
   // Need at least a rice/noodle meal or two complementary main ingredients.
   // If no protein is selected, a vegetable combination is still allowed and labelled as such.
   const overlap = group.reduce((n, c) => n + c.matched.size, 0) - used.length;
-  const usesSelectedMeat = used.some((i) =>
-    ['肉禽', '水产'].includes(ingredientMap[i.ingredientId || '']?.category),
-  );
   const introducesOtherMeat = missing.some((i) => /鸡|鸭|牛|猪|肉|虾|鱼/.test(i.name));
   const score =
     used.length * 100 -
@@ -131,7 +147,7 @@ function assess(
     (protein ? 14 : 0) +
     (vegetable ? 12 : 0) +
     (staple ? 8 : 0) +
-    (usesSelectedMeat ? 18 : 0) -
+    meatFit(group, selected, target) * 160 -
     (introducesOtherMeat ? 25 : 0) -
     overlap * 12 -
     group.length * 3;
@@ -227,6 +243,7 @@ export function recommendRoughMenus(
               missing.length * 45 -
               (group.reduce((n, c) => n + c.matched.size, 0) - used) * 12 +
               (group.some((c) => c.protein) ? 14 : 0) +
+              meatFit(group, uniqueSelected, target) * 160 +
               (group.some((c) => c.vegetable) ? 12 : 0),
           });
         }

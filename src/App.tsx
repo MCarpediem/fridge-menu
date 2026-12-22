@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { db, initializeDatabase } from './db/database';
 import { AccountGate, AccountPanel, useAccount } from './components/AccountGate';
-import { refreshAccount,settleAccountWrites } from './services/account-api';
+import { refreshAccount, settleAccountWrites } from './services/account-api';
 import {
   categories,
   catalogVersion,
@@ -56,6 +56,7 @@ import {
   clearData,
   createPlan,
   deleteLot,
+  deleteIngredientLots,
   removeFavorite,
   exportBackup,
   favorite,
@@ -447,6 +448,18 @@ function Home(s: State & { onAdd: () => void }) {
 function FineHome(s: State & { onAdd: () => void }) {
   const account = useAccount();
   const { conditions: c, lots, epoch } = s;
+  const [showAllIngredients, setShowAllIngredients] = useState(false),
+    [removing, setRemoving] = useState<Lot[]>(),
+    [removingBusy, setRemovingBusy] = useState(false);
+  const groupedLots = new Map<string, Lot[]>();
+  for (const lot of lots) {
+    const key =
+      lot.ingredientId !== null ? `standard:${lot.ingredientId}` : `custom:${lot.customName}`;
+    groupedLots.set(key, [...(groupedLots.get(key) || []), lot]);
+  }
+  const ingredientGroups = [...groupedLots.values()].filter((group) =>
+    group.some((l) => l.quantityGrams !== 0),
+  );
   const [result, setResult] = useState<Recommendation>(),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<Menu>(),
@@ -471,9 +484,7 @@ function FineHome(s: State & { onAdd: () => void }) {
     (resultKey !== JSON.stringify(c) ||
       resultEpoch !== epoch ||
       result.menus.some((m) => m.epoch !== epoch || m.catalogVersion !== catalogVersion));
-  const count = new Set(
-    lots.filter((l) => l.quantityGrams !== 0).map((l) => l.ingredientId || l.customName),
-  ).size;
+  const count = ingredientGroups.length;
   const soon = soonLots(lots);
   function generate(next = false, override?: Conditions) {
     const active = override || c;
@@ -490,9 +501,15 @@ function FineHome(s: State & { onAdd: () => void }) {
     setTimeout(async () => {
       try {
         await settleAccountWrites();
-        const latest=await db.transaction('r',[db.inventoryLots,db.meta],async()=>({lots:await db.inventoryLots.toArray(),epoch:(await db.meta.get('dataEpoch'))?.value||0}));
+        const latest = await db.transaction('r', [db.inventoryLots, db.meta], async () => ({
+          lots: await db.inventoryLots.toArray(),
+          epoch: (await db.meta.get('dataEpoch'))?.value || 0,
+        }));
         const skip = next && !stale ? seen : [];
-        const nextResult = await recommendAsync(active, latest.lots, latest.epoch, { skip, recent });
+        const nextResult = await recommendAsync(active, latest.lots, latest.epoch, {
+          skip,
+          recent,
+        });
         setResult(nextResult);
         setResultKey(JSON.stringify(active));
         setResultEpoch(latest.epoch);
@@ -641,22 +658,33 @@ function FineHome(s: State & { onAdd: () => void }) {
                   <span>种食材，等着变好吃</span>
                 </div>
                 <div className="fridge-tags">
-                  {[
-                    ...new Set(
-                      lots
-                        .filter((l) => l.quantityGrams !== 0)
-                        .map((l) =>
-                          l.ingredientId
-                            ? ingredientMap[l.ingredientId]?.name || l.customName
-                            : l.customName,
-                        ),
-                    ),
-                  ]
-                    .slice(0, 8)
-                    .map((n) => (
-                      <span key={n}>{n}</span>
-                    ))}
-                  {count > 8 && <span>+{count - 8}</span>}
+                  {ingredientGroups.slice(0, showAllIngredients ? undefined : 8).map((group) => {
+                    const first = group[0],
+                      name = ingredientMap[first.ingredientId || '']?.name || first.customName;
+                    return (
+                      <span key={first.ingredientId ?? `custom:${first.customName}`}>
+                        {name}
+                        <button
+                          type="button"
+                          className="fridge-remove"
+                          aria-label={`移除${name}`}
+                          disabled={account.syncing || !!s.storageError}
+                          onClick={() => setRemoving(group.map((l) => ({ ...l })))}
+                        >
+                          <X size={14} />
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {count > 8 && (
+                    <button
+                      className="fridge-expand"
+                      type="button"
+                      onClick={() => setShowAllIngredients(!showAllIngredients)}
+                    >
+                      {showAllIngredients ? '收起' : `展开其余 ${count - 8} 种`}
+                    </button>
+                  )}
                 </div>
                 {soon.length > 0 && (
                   <div className="soon-note">
@@ -841,6 +869,58 @@ function FineHome(s: State & { onAdd: () => void }) {
           />
         )}
       </section>
+      {removing && (
+        <Modal
+          title={`移除${ingredientMap[removing[0].ingredientId || '']?.name || removing[0].customName}？`}
+          onClose={() => {
+            if (!removingBusy) setRemoving(undefined);
+          }}
+        >
+          <p>
+            将从冰箱移除这类食材的全部 {removing.length}{' '}
+            个批次。已有菜单需要重新推荐，做饭记录会保留。
+          </p>
+          <p className="field-note">
+            {removing
+              .map((l) => (l.quantityGrams === null ? '数量未知' : grams(l.quantityGrams)))
+              .join('、')}
+          </p>
+          <div className="modal-actions">
+            <button
+              className="secondary"
+              disabled={removingBusy}
+              onClick={() => setRemoving(undefined)}
+            >
+              保留
+            </button>
+            <button
+              className="danger"
+              disabled={removingBusy}
+              onClick={async () => {
+                setRemovingBusy(true);
+                try {
+                  if (
+                    await s.action(
+                      () =>
+                        deleteIngredientLots(
+                          removing[0].ingredientId,
+                          removing[0].customName,
+                          removing.map(({ id, revision }) => ({ id, revision })),
+                        ),
+                      '已从冰箱移除',
+                    )
+                  )
+                    setRemoving(undefined);
+                } finally {
+                  setRemovingBusy(false);
+                }
+              }}
+            >
+              {removingBusy ? '正在移除…' : '确认移除'}
+            </button>
+          </div>
+        </Modal>
+      )}
       {selected && (
         <Modal
           title={selected.recipes.map((r) => r.name).join(' + ')}

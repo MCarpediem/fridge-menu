@@ -681,11 +681,37 @@
   margin-bottom: 20px;
 }
 :global(.fridge-tags > span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: #f3f5ee;
   color: #8b987d;
   font-size: 11px;
   border-radius: 5px;
   padding: 4px 9px;
+}
+:global(.fridge-remove) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 30px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--green, #35634f);
+  border-radius: 4px;
+}
+:global(.fridge-remove:hover), :global(.fridge-remove:focus-visible) {
+  background: #e3e9da;
+}
+:global(.fridge-expand) {
+  background: #f3f5ee;
+  border: 0;
+  border-radius: 5px;
+  padding: 7px 9px;
+  color: #35634f;
+  font-size: 12px;
 }
 :global(.soon-note) {
   display: flex;

@@ -1,6 +1,7 @@
 import { ingredientMap, recipes as catalog, catalogVersion } from '../data/catalog';
 import { conditionsSchema } from '../data/schema';
 import { requiredDishCount, sideDishCount } from './meal-size';
+import { recipeMeatIds } from './meal-balance';
 import {
   localDate,
   type Conditions,
@@ -323,6 +324,13 @@ export interface Recommendation {
   closest: { menu: Menu; errors: string[] }[];
   total: number;
 }
+function mainSignature(menu: Menu) {
+  return menu.recipes
+    .filter((r) => r.role !== 'staple')
+    .map((r) => r.id)
+    .sort()
+    .join('+');
+}
 export function inventoryGaps(menu: Menu) {
   const missing = menu.matches.filter((m) => m.status === 'absent' || m.status === 'insufficient');
   return {
@@ -353,22 +361,78 @@ export function recommend(
   const source = (options.source || catalog).filter(
     (r) => !options.production || r.reviewStatus === 'reviewed',
   );
+  const mainSignatures = new WeakMap<Menu, string>();
+  const signature = (menu: Menu) => {
+    let value = mainSignatures.get(menu);
+    if (value === undefined) {
+      value = mainSignature(menu);
+      mainSignatures.set(menu, value);
+    }
+    return value;
+  };
+  // Prefer distinct meats that can actually be used under the current rules.
+  // The preference ranks results; it never relaxes inventory/time/allergy checks.
+  const usableMeats = new Set<string>();
+  let preferredMeatCount = 0;
+  const stockRanks = new WeakMap<
+    Menu,
+    { meatDeficit: number; mainGap: number; seasoningGap: number; meatNames: string[] }
+  >();
+  function stockRank(menu: Menu) {
+    let rank = stockRanks.get(menu);
+    if (rank) return rank;
+    const matched = new Map(menu.matches.map((m) => [m.ingredientId, m]));
+    const meats = new Set<string>();
+    let meatDishes = 0;
+    for (const recipe of menu.recipes) {
+      if (recipe.role === 'soup' || recipe.role === 'staple') continue;
+      const ids = recipeMeatIds(recipe);
+      if (
+        ids.length &&
+        ids.every((id) => {
+          const match = matched.get(id);
+          return (
+            usableMeats.has(id) &&
+            match &&
+            (['sufficient', 'unknown'].includes(match.status) ||
+              (match.status === 'insufficient' && match.available >= match.required / c.servings))
+          );
+        })
+      ) {
+        meatDishes++;
+        ids.forEach((id) => meats.add(id));
+      }
+    }
+    const gaps = inventoryGaps(menu);
+    rank = {
+      meatDeficit: preferredMeatCount - Math.min(preferredMeatCount, meats.size, meatDishes),
+      mainGap: gaps.main.length * 2 - gaps.matchedMain.length * 3,
+      seasoningGap: gaps.seasonings.length,
+      meatNames: [...meats].map((id) => ingredientMap[id].name),
+    };
+    stockRanks.set(menu, rank);
+    return rank;
+  }
   const compareNear = (
     a: { menu: Menu; errors: string[] },
     b: { menu: Menu; errors: string[] },
   ) => {
-    const x = inventoryGaps(a.menu),
-      y = inventoryGaps(b.menu);
+    const x = stockRank(a.menu),
+      y = stockRank(b.menu);
     const otherErrors = (errors: string[]) => errors.filter((e) => e !== '食材不足').length;
+    const overtime = (menu: Menu) =>
+      c.maxMinutes === null ? 0 : Math.max(0, menu.minutes - c.maxMinutes);
     return (
       otherErrors(a.errors) - otherErrors(b.errors) ||
+      x.meatDeficit - y.meatDeficit ||
+      // Keep using the stock, but do not pick a multi-hour stew just to use
+      // one extra ingredient when a similar stir-fry menu is much quicker.
+      x.mainGap + overtime(a.menu) / 20 - (y.mainGap + overtime(b.menu) / 20) ||
+      x.mainGap - y.mainGap ||
       (c.maxMinutes !== null
         ? Math.max(0, a.menu.minutes - c.maxMinutes) - Math.max(0, b.menu.minutes - c.maxMinutes)
         : 0) ||
-      x.main.length * 2 -
-        x.matchedMain.length * 3 -
-        (y.main.length * 2 - y.matchedMain.length * 3) ||
-      x.seasonings.length - y.seasonings.length ||
+      x.seasoningGap - y.seasoningGap ||
       a.errors.length - b.errors.length ||
       b.menu.score - a.menu.score ||
       a.menu.id.localeCompare(b.menu.id)
@@ -401,6 +465,21 @@ export function recommend(
     item.unknown = true;
     availability.set(id, item);
   }
+  for (const recipe of source) {
+    if (recipe.role === 'soup' || recipe.role === 'staple' || recipeRestrictions(recipe, c).length)
+      continue;
+    for (const id of recipeMeatIds(recipe)) {
+      const available = availability.get(id);
+      const needed = recipe.ingredients
+        .filter((i) => i.ingredientId === id && (!i.optional || i.enabled))
+        .reduce((sum, i) => sum + (i.gramsAtBaseServings * c.servings) / recipe.baseServings, 0);
+      // A meaningful partial amount can guide a gap example, which still lists
+      // the shortage. Traces, depleted and expired lots do not count.
+      if (available && (available.unknown || available.available + 1e-8 >= needed / c.servings))
+        usableMeats.add(id);
+    }
+  }
+  preferredMeatCount = Math.min(usableMeats.size, Math.ceil((requiredDishCount(c) ?? 2) / 2), 2);
   for (const group of enumerateRecipes(source, c)()) {
     if (options.locked?.some((id) => !group.some((r) => r.id === id))) continue;
     let { menu, errors } = evaluate(
@@ -429,6 +508,17 @@ export function recommend(
       for (const e of new Set(errors)) diagnostics[e] = (diagnostics[e] || 0) + 1;
       if (!errors.includes('排除食材') && !errors.includes('忌口限制')) {
         const entry = { menu, errors };
+        // Switching an example should change dishes, not just rice to noodles.
+        const duplicate = family
+          ? near.findIndex((x) => signature(x.menu) === signature(menu))
+          : -1;
+        if (duplicate >= 0) {
+          if (compareNear(entry, near[duplicate]) < 0) {
+            near[duplicate] = entry;
+            near.sort(compareNear);
+          }
+          continue;
+        }
         if (!family || near.length < 12 || compareNear(entry, near[near.length - 1]) < 0) {
           near.push(entry);
           if (family) {
@@ -439,7 +529,12 @@ export function recommend(
       }
     }
   }
-  feasible.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  feasible.sort(
+    (a, b) =>
+      stockRank(a).meatDeficit - stockRank(b).meatDeficit ||
+      b.score - a.score ||
+      a.id.localeCompare(b.id),
+  );
   // Explain a menu that actually uses the user's food, instead of a fast
   // unrelated recipe that happens to have the same number of failed rules.
   if (family)
@@ -455,6 +550,10 @@ export function recommend(
         soonIngredients,
       );
   near.sort(compareNear);
+  for (const menu of [...feasible, ...near.map((entry) => entry.menu)]) {
+    const names = stockRank(menu).meatNames;
+    if (names.length) menu.reason = `优先用上已有${names.join('、')}；${menu.reason}`;
+  }
   const pool = feasible.filter((m) => !options.skip?.includes(m.id));
   const menus: Menu[] = [];
   for (const m of pool) {
@@ -477,7 +576,14 @@ export function recommend(
     menus.push(m);
     if (menus.length === 3) break;
   }
-  return { menus, diagnostics, closest: near.slice(0, 3), total: feasible.length };
+  const seenNear = new Set<string>();
+  const distinctNear = near.filter(({ menu }) => {
+    const key = signature(menu);
+    if (seenNear.has(key)) return false;
+    seenNear.add(key);
+    return true;
+  });
+  return { menus, diagnostics, closest: distinctNear.slice(0, 3), total: feasible.length };
 }
 export function replaceDish(
   menu: Menu,

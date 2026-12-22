@@ -14,6 +14,7 @@ import {
   saveLot,
   undoCompletion,
   mapCustomIngredient,
+  deleteIngredientLots,
 } from '../../src/services/storage';
 let db: FridgeDB;
 const conditions = { ...defaults, calories: null, maxMinutes: null };
@@ -40,6 +41,35 @@ async function plan(qty: number | null = 500) {
   return createPlan(menu, conditions, db);
 }
 describe('事务与备份', () => {
+  it('从首页整类移除多个批次，不影响其他食材与历史计划', async () => {
+    const savedPlan = await plan();
+    const a = lot('beef', 300),
+      b = lot('beef', null),
+      keep = lot('egg', 100);
+    await db.inventoryLots.bulkAdd([a, b, keep]);
+    const oldEpoch = await epoch(db);
+    await deleteIngredientLots('beef', '', [a, b], db);
+    expect(await db.inventoryLots.bulkGet([a.id, b.id])).toEqual([undefined, undefined]);
+    expect(await db.inventoryLots.get(keep.id)).toEqual(keep);
+    expect(await db.mealPlans.get(savedPlan.id)).toEqual(savedPlan);
+    expect(await epoch(db)).toBe(oldEpoch + 1);
+  });
+  it('整类删除遇到修改或新增批次时不部分删除，自定义名称与标准名称分开', async () => {
+    const a = lot('beef', 300),
+      b = lot('beef', 200);
+    const custom = { ...lot('', 200), ingredientId: null, customName: '牛瘦肉' };
+    await db.inventoryLots.bulkAdd([a, custom]);
+    await db.inventoryLots.update(a.id, { revision: 1 });
+    await expect(deleteIngredientLots('beef', '', [a], db)).rejects.toThrow('库存已变化');
+    await db.inventoryLots.add(b);
+    await expect(deleteIngredientLots('beef', '', [{ ...a, revision: 1 }], db)).rejects.toThrow(
+      '库存已变化',
+    );
+    expect(await db.inventoryLots.count()).toBe(3);
+    await deleteIngredientLots(null, '牛瘦肉', [custom], db);
+    expect(await db.inventoryLots.count()).toBe(2);
+    expect(await db.inventoryLots.get(a.id)).toBeDefined();
+  });
   it('六人四菜加主食可保存计划并完成扣减，备份保留完整五道菜快照', async () => {
     const familyConditions = { ...defaults, servings: 6, calories: null, maxMinutes: null };
     const group = ['rice-bowl', 'tomato-egg', 'home-tofu', 'garlic-broccoli', 'stir-cabbage'].map(
