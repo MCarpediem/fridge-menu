@@ -42,7 +42,7 @@ http://127.0.0.1:5173/fridge-menu/
 
 在 Settings → Pages 将 Source 设为 **GitHub Actions**。推送 main 后，`.github/workflows/deploy-pages.yml` 构建并发布。
 
-目标网址：`https://mcarpediem.github.io/fridge-menu/`。以 Actions 返回的实际 `page_url` 为准。
+已发布网址：`https://mcarpediem.github.io/fridge-menu/`。首次 Actions 部署成功，公开页面已返回 HTTP 200。
 
 ## 4. 本地开发
 
@@ -59,4 +59,4 @@ npm run dev
 
 食材等业务数据保存在 Supabase，网页仅保留内存副本，不回退到本机库存。登录 session 由 Supabase SDK 管理；浏览器存储不可用时只影响登录记忆，不会把业务数据切换成本地保存。
 
-脚本已在 PostgreSQL 兼容引擎中验证 RLS、匿名拒绝、版本冲突和幂等；浏览器模拟云端接口验证登录、保存、刷新及邮箱确认。真实项目仍需运行 SQL 并进行邮箱注册与跨设备在线验收。
+脚本已在 PostgreSQL 兼容引擎中验证 RLS、匿名拒绝、版本冲突和幂等；浏览器模拟云端接口验证登录、保存、刷新及邮箱确认。用户已在真实项目执行 SQL 并添加回跳地址；线上认证服务返回 200、匿名读取拾味表被拒绝（401）。不代替用户真实邮箱验证和两个实际设备登录后的使用验收。

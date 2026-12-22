@@ -9,11 +9,11 @@
 沿用这个账号现有项目的方案：与 **杯记 cup-ledger** 一样，由 GitHub Actions 发布网页到 GitHub Pages，Supabase 提供邮箱登录和云端数据。不需要单独租 Node.js 服务器。Folio 的公开版也使用 Pages，但没有云端业务数据；拾味保留用户要求的登录模式。
 
 - 代码仓库：[MCarpediem/fridge-menu](https://github.com/MCarpediem/fridge-menu)
-- 网页目标地址：[拾味](https://mcarpediem.github.io/fridge-menu/)
+- 在线地址：[拾味](https://mcarpediem.github.io/fridge-menu/)
 - 云端脚本：[supabase/schema.sql](./supabase/schema.sql)
 - 完整步骤：[Pages + Supabase 部署](./supabase/README.md)
 
-公开网页是否已发布以及真实云端初始化状态，请以最新验收记录和 Actions 运行结果为准，不能将规划网址当作已验证上线。
+网页已通过 GitHub Actions 发布，Supabase 独立数据表与邮箱回跳地址已配置。线上邮箱登录入口、页面刷新、320px 布局、云端认证连接、匿名数据拒绝均已检查；真实邮箱验证和个人数据跨设备使用由用户登录后完成。初次部署与完整 CI 都通过，见 [部署记录](https://github.com/MCarpediem/fridge-menu/actions/runs/51121990121) 和 [CI 记录](https://github.com/MCarpediem/fridge-menu/actions/runs/51121990156)。
 
 ## 本地启动
 
