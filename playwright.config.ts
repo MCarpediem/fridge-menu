@@ -15,7 +15,7 @@ export default defineConfig({
     {
       command: 'npm run start',
       url: 'http://127.0.0.1:8790/api/health',
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: { PORT: '8790', DATA_PATH: ':memory:', SHIWEI_TEST_MODE: '1' },
     },
     {

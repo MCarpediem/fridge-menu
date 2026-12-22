@@ -1043,3 +1043,29 @@
 .mushroom-picker .rough-ingredient-options {
   margin: 10px 0 0;
 }
+.dish-count-control {
+  margin-bottom: 24px;
+}
+.dish-count-control .chips {
+  gap: 7px;
+}
+.fine-size-label {
+  font-weight: 600;
+  color: #53744b !important;
+}
+.rough-party-options {
+  border-top: 1px dashed #dfe6d8;
+  margin: 20px 0;
+  padding-top: 20px;
+}
+.rough-party-options > fieldset {
+  margin-bottom: 20px;
+}
+.rough-party-options legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}

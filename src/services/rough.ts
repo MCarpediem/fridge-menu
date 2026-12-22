@@ -103,7 +103,7 @@ export async function favoriteRoughMenu(menu: RoughMenu, database = db) {
       await database.favorites.add({
         id,
         recipeIds: snapshot.recipes.map((r) => r.id),
-        servings: 1,
+        servings: snapshot.servings || 1,
         createdAt: new Date().toISOString(),
         sourceMenu: snapshot,
       });

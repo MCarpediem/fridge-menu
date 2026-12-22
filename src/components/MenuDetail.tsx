@@ -2,9 +2,14 @@ import type { Menu } from '../domain/types';
 import { grams } from '../domain/types';
 import { ingredientMap, nutritionSources } from '../data/catalog';
 import { resourceNames } from '../domain/engine';
+import { fineMenuSizeText } from '../domain/meal-size';
 export function MenuDetail({ menu, historical = false }: { menu: Menu; historical?: boolean }) {
   return (
     <div className="menu-detail">
+      <p className="field-note">
+        {fineMenuSizeText(menu.recipes)} · 每道菜的食材按 {menu.servings}{' '}
+        人计算，合计用量在下方列出。
+      </p>
       <div className="detail-banner">
         <span>
           约 <strong>{Math.round(menu.kcal / menu.servings)}</strong> 千卡 / 人

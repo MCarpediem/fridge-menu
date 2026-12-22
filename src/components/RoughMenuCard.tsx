@@ -26,7 +26,10 @@ export function RoughMenuCard({
     <article className={`panel rough-meal-card ${stale ? 'stale' : ''}`}>
       <div className="rough-meal-head">
         <p className="eyebrow">
-          一餐搭配 {String(index + 1).padStart(2, '0')} · {menu.recipes.length} 道菜
+          一餐搭配 {String(index + 1).padStart(2, '0')} ·{' '}
+          {menu.dishCount
+            ? `${menu.servings} 人 / ${menu.dishCount} 道菜${menu.containsStaple ? ' + 主食' : ''}`
+            : `${menu.recipes.length} 道菜`}
         </p>
         <button
           className={`icon-button ${saved ? 'saved' : ''}`}
@@ -90,6 +93,12 @@ export function RoughMenuDetail({ menu }: { menu: RoughMenu }) {
   return (
     <section className="rough-meal-overview">
       <h3>这一餐用到哪些食材</h3>
+      {menu.dishCount && (
+        <p>
+          {menu.servings} 人份 · {menu.dishCount} 道菜{menu.containsStaple ? ' + 主食' : ''}
+          。原文用量仅作参考，粗略模式不保证分量充足。
+        </p>
+      )}
       <p>
         用到 {menu.used.length} / {menu.selected.length} 种已选食材：
         {menu.used.map((i) => i.name).join('、')}。

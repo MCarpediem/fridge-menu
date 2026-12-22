@@ -46,4 +46,6 @@ export interface RoughMenu {
   seasonings: SourceIngredient[];
   containsStaple: boolean;
   score: number;
+  servings?: number;
+  dishCount?: number;
 }

@@ -40,6 +40,38 @@ async function plan(qty: number | null = 500) {
   return createPlan(menu, conditions, db);
 }
 describe('事务与备份', () => {
+  it('六人四菜加主食可保存计划并完成扣减，备份保留完整五道菜快照', async () => {
+    const familyConditions = { ...defaults, servings: 6, calories: null, maxMinutes: null };
+    const group = ['rice-bowl', 'tomato-egg', 'home-tofu', 'garlic-broccoli', 'stir-cabbage'].map(
+      (id) => recipeMap[id],
+    );
+    const demand = evaluate(group, familyConditions, [], 0).menu.requirements;
+    for (const [id, grams] of Object.entries(demand))
+      await saveLot(lot(id, Math.ceil(grams) + 100), db);
+    const e = await epoch(db),
+      result = evaluate(group, familyConditions, await db.inventoryLots.toArray(), e);
+    expect(result.errors).toEqual([]);
+    const p = await createPlan(result.menu, familyConditions, db);
+    await completeMeal(
+      p.id,
+      Object.entries(demand).map(([ingredientId, actual]) => ({
+        ingredientId,
+        actual: Math.round(actual * 10) / 10,
+        purchased: 0,
+        unknown: 'remaining' as const,
+      })),
+      e,
+      db,
+    );
+    const backup = await exportBackup(db);
+    const restored = await parseBackup({
+      size: JSON.stringify(backup).length,
+      text: async () => JSON.stringify(backup),
+    });
+    expect(restored.mealPlans[0].snapshot.recipes).toHaveLength(5);
+    expect(restored.mealPlans[0].status).toBe('completed');
+    expect(restored.mealPlans[0].snapshot.conditions.servings).toBe(6);
+  });
   it('旧豆角批次确认映射后保留已知和未知数量、日期，revision 逐批递增', async () => {
     const a = {
         ...lot('', 500),

@@ -9,7 +9,7 @@ import {
 } from '../data/catalog';
 import { ingredientKey, retrieveRecipes, sourceRecipes } from '../domain/retrieval';
 import type { RoughIngredient, RoughMenu } from '../domain/source-types';
-import type { Favorite, Lot } from '../domain/types';
+import type { Favorite, Lot, Conditions } from '../domain/types';
 import { db } from '../db/database';
 import {
   favoriteRoughMenu,
@@ -23,6 +23,8 @@ import { recommendRoughMenus, type RoughRecommendation } from '../domain/rough-m
 import { RoughMenuCard, RoughMenuDetail } from '../components/RoughMenuCard';
 import { useAccount } from '../components/AccountGate';
 import { settleAccountWrites } from '../services/account-api';
+import { MealSizeControl } from '../components/MealSizeControl';
+import { requiredDishCount } from '../domain/meal-size';
 type Action = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 export function RoughHome({
   selected,
@@ -31,6 +33,8 @@ export function RoughHome({
   action,
   storageError,
   inventory = false,
+  conditions,
+  onConditionsChange,
 }: {
   selected: RoughIngredient[];
   lots: Lot[];
@@ -38,6 +42,8 @@ export function RoughHome({
   action: Action;
   storageError?: string;
   inventory?: boolean;
+  conditions?: Conditions;
+  onConditionsChange?: (value: Conditions) => void;
 }) {
   const account = useAccount();
   const [query, setQuery] = useState(''),
@@ -55,7 +61,11 @@ export function RoughHome({
   const navigate = useNavigate(),
     location = useLocation(),
     handledInventoryRequest = useRef(false);
-  const currentKey = JSON.stringify(selected.map((i) => i.id).sort());
+  const currentKey = JSON.stringify([
+    selected.map((i) => i.id).sort(),
+    conditions?.servings || 1,
+    conditions?.dishCount ?? null,
+  ]);
   const stale = generated && selectionKey !== currentKey;
   useEffect(() => {
     if (
@@ -90,11 +100,21 @@ export function RoughHome({
       return;
     }
     const skip = next && !stale ? seen : [];
-    const result = recommendRoughMenus(latest, { skip });
+    const result = recommendRoughMenus(latest, {
+      skip,
+      servings: conditions?.servings,
+      dishCount: conditions?.dishCount,
+    });
     setRecommendation(result);
     setSeen([...skip, ...result.menus.map((m) => m.id)]);
     setGenerated(true);
-    setSelectionKey(JSON.stringify(latest.map((i) => i.id).sort()));
+    setSelectionKey(
+      JSON.stringify([
+        latest.map((i) => i.id).sort(),
+        conditions?.servings || 1,
+        conditions?.dishCount ?? null,
+      ]),
+    );
     setRun((n) => n + 1);
     setFeedback(
       result.menus.length
@@ -275,6 +295,16 @@ export function RoughHome({
             )}
           </div>
           {!inventory && (
+            <div className="rough-party-options">
+              {conditions && onConditionsChange && (
+                <MealSizeControl
+                  value={conditions}
+                  onChange={(patch) => onConditionsChange({ ...conditions, ...patch })}
+                />
+              )}
+            </div>
+          )}
+          {!inventory && (
             <button
               className="primary full"
               ref={findButton}
@@ -313,7 +343,7 @@ export function RoughHome({
               做饭更踏实。
             </h3>
             <p>
-              用几样食材，组合两三道家常菜。
+              用几样食材，按用餐人数搭配家常菜。
               <br />
               油盐酱醋单独列出，做前再核对。
               <br />
@@ -352,12 +382,17 @@ export function RoughHome({
             <div className="result-placeholder">
               <div className="placeholder-icons">🥬 + 🍳 = 🍱</div>
               <h3>选好几样食材，搭成一顿有滋味的饭</h3>
-              <p>优先用到更多已选食材，组合两三道不同的菜；米面等单菜成餐也可入选。</p>
+              <p>优先用到更多已选食材，按人数安排菜数；少人数也可选择米面等单菜成餐。</p>
             </div>
           ) : (
             <>
               <div className="rough-result-summary">
-                <p role="status">每套都是一餐搭配 · 优先覆盖更多已选食材</p>
+                <p role="status">
+                  每套都是一餐搭配 ·{' '}
+                  {conditions && requiredDishCount(conditions) !== null
+                    ? `${conditions.servings} 人 / ${requiredDishCount(conditions)} 道菜，主食另列`
+                    : '优先覆盖更多已选食材'}
+                </p>
                 <button
                   className="text-button"
                   onClick={() => {
@@ -404,7 +439,9 @@ export function RoughHome({
                 <div className="notice">
                   {recommendation?.total
                     ? '这些整餐搭配已经看完，可以重新搭配或调整食材。'
-                    : '暂时没有合适的整餐搭配。只有一种食材的多种做法不会被凑成一餐，请再选几样食材。'}
+                    : conditions && requiredDishCount(conditions) !== null
+                      ? `当前还未找到 ${conditions.servings} 人、${requiredDishCount(conditions)} 道菜的整餐搭配。可以补选食材或主动调整菜数，不会自动缩成两道菜。`
+                      : '暂时没有合适的整餐搭配。只有一种食材的多种做法不会被凑成一餐，请再选几样食材。'}
                   <Link className="text-button" to="/recipes">
                     去菜谱库查看单道菜 →
                   </Link>

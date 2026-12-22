@@ -3,6 +3,7 @@ import { ChevronDown, Clock3, Flame, SlidersHorizontal, Users } from 'lucide-rea
 import { ingredients } from '../data/catalog';
 import { resourceNames } from '../domain/engine';
 import type { Conditions, Resource } from '../domain/types';
+import { MealSizeControl } from './MealSizeControl';
 export function ConditionsForm({
   value,
   onChange,
@@ -30,23 +31,7 @@ export function ConditionsForm({
     } as Partial<Conditions>);
   return (
     <div className="conditions">
-      <fieldset>
-        <legend>
-          <Users size={17} /> 几个人吃？
-        </legend>
-        <div className="segments people">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={value.servings === n}
-              onClick={() => update({ servings: n })}
-            >
-              {n} <span>人</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <MealSizeControl value={value} onChange={update} />
       <fieldset>
         <legend>
           <Flame size={17} /> 每人一餐热量 <span className="legend-hint">千卡</span>

@@ -1,6 +1,7 @@
 import { ingredientMap } from '../data/catalog';
 import { ingredientKey, sourceRecipes } from './retrieval';
 import type { RoughIngredient, RoughMenu, SourceIngredient, SourceRecipe } from './source-types';
+import { requiredDishCount } from './meal-size';
 
 // Aromatics are listed for checking, never counted as large amounts of vegetables.
 const aromaticIds = new Set(['garlic', 'ginger', 'scallion', 'cilantro']);
@@ -82,7 +83,12 @@ function candidate(recipe: SourceRecipe, selected: Set<string>): Candidate {
     vegetable: food.some((i) => ingredientMap[i.ingredientId || '']?.category === '蔬菜'),
   };
 }
-function assess(group: Candidate[], selected: RoughIngredient[]): RoughMenu | null {
+function assess(
+  group: Candidate[],
+  selected: RoughIngredient[],
+  target: number | null = null,
+  servings = 1,
+): RoughMenu | null {
   const union = unique(group.flatMap((c) => c.food)),
     keys = new Set(union.map(ingredientKey));
   const used = selected.filter((i) => keys.has(ingredientKey(i))),
@@ -91,7 +97,9 @@ function assess(group: Candidate[], selected: RoughIngredient[]): RoughMenu | nu
   const missing = union.filter((i) => !selectedKeys.has(ingredientKey(i)));
   if (missing.length > 2 || used.length < 2) return null;
   // A single fixed rice/noodle dish can be a meal. One egg cooked three ways is not.
-  if (group.length === 1 && !(group[0].staple && group[0].protein)) return null;
+  if (target === null && group.length === 1 && !(group[0].staple && group[0].protein)) return null;
+  const sides = group.filter((c) => !c.staple).length;
+  if (target !== null && sides !== target) return null;
   if (
     group.filter((c) => c.recipe.category === '汤羹' || /汤(?:羹)?$/.test(c.recipe.name)).length > 1
   )
@@ -149,6 +157,8 @@ function assess(group: Candidate[], selected: RoughIngredient[]): RoughMenu | nu
     ),
     containsStaple: staple,
     score,
+    servings,
+    dishCount: target ?? undefined,
   };
 }
 export interface RoughRecommendation {
@@ -159,7 +169,12 @@ export interface RoughRecommendation {
 }
 export function recommendRoughMenus(
   selected: RoughIngredient[],
-  options: { source?: SourceRecipe[]; skip?: string[] } = {},
+  options: {
+    source?: SourceRecipe[];
+    skip?: string[];
+    servings?: number;
+    dishCount?: number | null;
+  } = {},
 ): RoughRecommendation {
   const uniqueSelected = unique(selected),
     keys = new Set(uniqueSelected.map(ingredientKey));
@@ -168,23 +183,90 @@ export function recommendRoughMenus(
     .map((r) => candidate(r, keys))
     .filter((c) => c.food.length && c.matched.size && c.missing.length <= 2);
   const all: RoughMenu[] = [];
-  // Full deterministic enumeration of the applicable one/two/three dish templates.
-  for (let i = 0; i < candidates.length; i++) {
-    const a = candidates[i];
-    const one = assess([a], uniqueSelected);
-    if (one) all.push(one);
-    for (let j = i + 1; j < candidates.length; j++) {
-      const b = candidates[j];
-      if (
-        [...a.matched].every((k) => b.matched.has(k)) ||
-        [...b.matched].every((k) => a.matched.has(k))
-      )
-        continue;
-      const two = assess([a, b], uniqueSelected);
-      if (two) all.push(two);
-      for (let k = j + 1; k < candidates.length; k++) {
-        const three = assess([a, b, candidates[k]], uniqueSelected);
-        if (three) all.push(three);
+  const servings = options.servings || 1,
+    target = requiredDishCount({ servings, dishCount: options.dishCount });
+  if (target !== null) {
+    // Bounded, deterministic family search avoids freezing on hundreds of source
+    // recipes. An empty result is worded as "not found", never proof of no menu.
+    const sides = candidates.filter((c) => !c.staple),
+      staples = candidates.filter(
+        (c) => c.staple && !c.protein && !c.vegetable && c.missing.length === 0,
+      );
+    let beam: { group: Candidate[]; last: number; rank: number }[] = [
+      { group: [], last: -1, rank: 0 },
+    ];
+    for (let depth = 0; depth < target; depth++) {
+      const next: typeof beam = [];
+      for (const state of beam)
+        for (let i = state.last + 1; i < sides.length; i++) {
+          const group = [...state.group, sides[i]],
+            food = unique(group.flatMap((c) => c.food)),
+            missing = food.filter((f) => !keys.has(ingredientKey(f)));
+          if (
+            missing.length > 2 ||
+            group.filter((c) => c.recipe.category === '汤羹' || /汤(?:羹)?$/.test(c.recipe.name))
+              .length > 1
+          )
+            continue;
+          if (
+            group.length > 1 &&
+            group.some(
+              (c, j) =>
+                ![...c.matched].some(
+                  (k) => !group.some((other, z) => j !== z && other.matched.has(k)),
+                ),
+            )
+          )
+            continue;
+          const used = new Set(group.flatMap((c) => [...c.matched])).size;
+          next.push({
+            group,
+            last: i,
+            rank:
+              used * 100 -
+              missing.length * 45 -
+              (group.reduce((n, c) => n + c.matched.size, 0) - used) * 12 +
+              (group.some((c) => c.protein) ? 14 : 0) +
+              (group.some((c) => c.vegetable) ? 12 : 0),
+          });
+        }
+      next.sort(
+        (a, b) =>
+          b.rank - a.rank ||
+          a.group
+            .map((c) => c.recipe.id)
+            .join('+')
+            .localeCompare(b.group.map((c) => c.recipe.id).join('+')),
+      );
+      beam = next.slice(0, 256);
+    }
+    for (const state of beam) {
+      const plain = assess(state.group, uniqueSelected, target, servings);
+      if (plain) all.push(plain);
+      for (const staple of staples) {
+        const full = assess([...state.group, staple], uniqueSelected, target, servings);
+        if (full) all.push(full);
+      }
+    }
+  } else {
+    // Full deterministic enumeration of the applicable one/two/three dish templates.
+    for (let i = 0; i < candidates.length; i++) {
+      const a = candidates[i];
+      const one = assess([a], uniqueSelected);
+      if (one) all.push(one);
+      for (let j = i + 1; j < candidates.length; j++) {
+        const b = candidates[j];
+        if (
+          [...a.matched].every((k) => b.matched.has(k)) ||
+          [...b.matched].every((k) => a.matched.has(k))
+        )
+          continue;
+        const two = assess([a, b], uniqueSelected);
+        if (two) all.push(two);
+        for (let k = j + 1; k < candidates.length; k++) {
+          const three = assess([a, b, candidates[k]], uniqueSelected);
+          if (three) all.push(three);
+        }
       }
     }
   }

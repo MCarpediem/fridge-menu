@@ -36,6 +36,7 @@ export const lotSchema = z
 const resource = z.enum(['cook', 'burner', 'wok', 'riceCooker', 'oven', 'pot']);
 export const conditionsSchema = z.object({
   servings: z.number().int().min(1).max(6),
+  dishCount: z.number().int().min(1).max(5).nullable().optional(),
   calories: z
     .tuple([z.number().finite().min(1).max(10000), z.number().finite().min(1).max(10000)])
     .nullable()
@@ -98,7 +99,7 @@ const match = z.object({
 });
 export const menuSchema = z.object({
   id: z.string().min(1).max(500),
-  recipes: z.array(recipeSchema).min(1).max(3),
+  recipes: z.array(recipeSchema).min(1).max(6),
   servings: z.number().int().min(1).max(6),
   requirements: z.record(id, z.number().finite().nonnegative().max(1000000)),
   ingredientSnapshot: z.record(
@@ -146,8 +147,8 @@ export const planSchema = z.object({
   actualKcal: z.number().finite().nonnegative().nullable().optional(),
 });
 export const favoriteSchema = z.object({
-  id: z.string().min(1).max(500),
-  recipeIds: z.array(id).min(1).max(3),
+  id: z.string().min(1).max(1000),
+  recipeIds: z.array(id).min(1).max(6),
   servings: z.number().int().min(1).max(6),
   createdAt: z.iso.datetime(),
   sourceRecipe: sourceRecipeSchema.optional(),

@@ -1,5 +1,6 @@
 import { ingredientMap, recipes as catalog, catalogVersion } from '../data/catalog';
 import { conditionsSchema } from '../data/schema';
+import { requiredDishCount, sideDishCount } from './meal-size';
 import {
   localDate,
   type Conditions,
@@ -35,13 +36,21 @@ export function matchInventory(
   lots: Lot[],
   pantry: string[],
   today = localDate(),
+  availability?: Map<string, { available: number; unknown: boolean }>,
 ): Match[] {
   return Object.entries(req).map(([ingredientId, required]) => {
-    const valid = lots.filter(
-      (l) => l.ingredientId === ingredientId && (!l.plannedUseDate || l.plannedUseDate >= today),
-    );
-    const available = valid.reduce((s, l) => s + (l.quantityGrams ?? 0), 0);
-    const unknown = pantry.includes(ingredientId) || valid.some((l) => l.quantityGrams === null);
+    const valid = availability
+      ? []
+      : lots.filter(
+          (l) =>
+            l.ingredientId === ingredientId && (!l.plannedUseDate || l.plannedUseDate >= today),
+        );
+    const available =
+      availability?.get(ingredientId)?.available ??
+      valid.reduce((s, l) => s + (l.quantityGrams ?? 0), 0);
+    const unknown =
+      availability?.get(ingredientId)?.unknown ??
+      (pantry.includes(ingredientId) || valid.some((l) => l.quantityGrams === null));
     const status =
       available + 1e-8 >= required
         ? 'sufficient'
@@ -132,13 +141,24 @@ export function evaluate(
   lots: Lot[],
   epoch: number,
   recent: string[] = [],
+  quick = false,
+  availability?: Map<string, { available: number; unknown: boolean }>,
+  soonIngredients?: Set<string>,
 ) {
   const req = requirements(recipes, c.servings),
     e = energy(req),
-    matches = matchInventory(req, lots, c.pantry);
-  const schedule = scheduleRecipes(recipes, c.servings),
-    minutes = Math.ceil(Math.max(0, ...schedule.map((s) => s.end)));
+    matches = matchInventory(req, lots, c.pantry, localDate(), availability);
+  const schedule = quick ? [] : scheduleRecipes(recipes, c.servings),
+    minutes = quick
+      ? timeLowerBound(recipes, c.servings)
+      : Math.ceil(Math.max(0, ...schedule.map((s) => s.end)));
   const errors = [...new Set(recipes.flatMap((r) => recipeRestrictions(r, c)))];
+  const target = requiredDishCount(c);
+  if (
+    target !== null &&
+    (sideDishCount(recipes) !== target || !recipes.some((r) => r.role === 'staple'))
+  )
+    errors.push('菜品数量');
   const per = e.kcal / c.servings;
   if (c.calories && (!e.complete || per < c.calories[0] - 1e-8 || per > c.calories[1] + 1e-8))
     errors.push(e.complete ? '热量范围' : '营养数据缺失');
@@ -153,15 +173,17 @@ export function evaluate(
   soonDate.setDate(soonDate.getDate() + 2);
   const today = localDate(),
     limit = localDate(soonDate);
-  const soon = lots
-    .filter(
-      (l) =>
-        l.ingredientId &&
-        l.plannedUseDate &&
-        l.plannedUseDate >= today &&
-        l.plannedUseDate <= limit,
-    )
-    .map((l) => l.ingredientId!);
+  const soon = soonIngredients
+    ? [...soonIngredients]
+    : lots
+        .filter(
+          (l) =>
+            l.ingredientId &&
+            l.plannedUseDate &&
+            l.plannedUseDate >= today &&
+            l.plannedUseDate <= limit,
+        )
+        .map((l) => l.ingredientId!);
   const usedSoon = nonSeasoning.filter((m) => soon.includes(m.ingredientId));
   const urgency = c.prioritizeSoon ? usedSoon.reduce((s, m) => s + m.required, 0) / weight : 0;
   const center =
@@ -186,20 +208,22 @@ export function evaluate(
       : missing.length
         ? `补买 ${missing.length} 种食材就能做`
         : `${Math.round(coverage * 100)}% 非调料用量已有库存，约 ${minutes} 分钟完成`;
-  const ingredientSnapshot = Object.fromEntries(
-    Object.keys(req).map((id) => {
-      const i = ingredientMap[id];
-      return [
-        id,
-        {
-          name: i?.name || id,
-          kcalPer100g: i?.kcalPer100g ?? null,
-          state: i?.state || 'unknown',
-          nutritionSourceId: i?.nutritionSourceId ?? null,
-        },
-      ];
-    }),
-  );
+  const ingredientSnapshot = quick
+    ? {}
+    : Object.fromEntries(
+        Object.keys(req).map((id) => {
+          const i = ingredientMap[id];
+          return [
+            id,
+            {
+              name: i?.name || id,
+              kcalPer100g: i?.kcalPer100g ?? null,
+              state: i?.state || 'unknown',
+              nutritionSourceId: i?.nutritionSourceId ?? null,
+            },
+          ];
+        }),
+      );
   const menu: Menu = {
     id: recipes
       .map((r) => r.id)
@@ -216,19 +240,72 @@ export function evaluate(
     matches,
     score,
     reason,
-    conditions: conditionsSchema.parse(c),
+    conditions: quick ? c : conditionsSchema.parse(c),
     epoch,
     catalogVersion,
   };
   return { menu, errors };
 }
-export function enumerateRecipes(source: Recipe[]) {
+function* combinations<T>(items: T[], count: number, start = 0, prefix: T[] = []): Generator<T[]> {
+  if (count === 0) {
+    yield prefix;
+    return;
+  }
+  for (let i = start; i <= items.length - count; i++)
+    yield* combinations(items, count - 1, i + 1, [...prefix, items[i]]);
+}
+const timeBounds = new WeakMap<Recipe, Map<number, Map<Resource, number>>>();
+function timeLowerBound(recipes: Recipe[], servings: number) {
+  const loads = new Map<Resource, number>();
+  for (const recipe of recipes) {
+    let byServings = timeBounds.get(recipe);
+    if (!byServings) {
+      byServings = new Map();
+      timeBounds.set(recipe, byServings);
+    }
+    let byResource = byServings.get(servings);
+    if (!byResource) {
+      byResource = new Map();
+      for (const stage of recipe.stages) {
+        const duration =
+          (stage.minutes + (stage.perServingMinutes || 0) * (servings - 1)) *
+          Math.ceil(servings / (stage.batchSize || 6));
+        for (const resource of stage.resources)
+          byResource.set(resource, (byResource.get(resource) || 0) + duration);
+      }
+      byServings.set(servings, byResource);
+    }
+    for (const [resource, minutes] of byResource)
+      loads.set(resource, (loads.get(resource) || 0) + minutes);
+  }
+  return Math.ceil(Math.max(0, ...loads.values()));
+}
+export function enumerateRecipes(source: Recipe[], conditions?: Conditions) {
   const complete = source.filter((r) => r.role === 'completeMeal'),
     staples = source.filter((r) => r.role === 'staple'),
     proteins = source.filter((r) => r.role === 'protein'),
     veg = source.filter((r) => r.role === 'vegetable'),
     soup = source.filter((r) => r.role === 'soup');
   return function* () {
+    const target = conditions ? requiredDishCount(conditions) : null;
+    if (target !== null) {
+      // Family meals count dishes separately from rice/noodles. Never satisfy a
+      // four-dish request with a complete-meal rice bowl and one vegetable.
+      for (const staple of staples)
+        for (let soupCount = 0; soupCount <= Math.min(1, target - 1); soupCount++)
+          for (
+            let proteinCount = 1;
+            proteinCount <= Math.min(2, target - soupCount);
+            proteinCount++
+          ) {
+            const vegetableCount = target - proteinCount - soupCount;
+            if (vegetableCount < 0) continue;
+            for (const p of combinations(proteins, proteinCount))
+              for (const v of combinations(veg, vegetableCount))
+                for (const s of combinations(soup, soupCount)) yield [staple, ...p, ...v, ...s];
+          }
+      return;
+    }
     for (const r of complete) {
       yield [r];
       for (const v of [...veg, ...soup]) yield [r, v];
@@ -276,24 +353,18 @@ export function recommend(
   const source = (options.source || catalog).filter(
     (r) => !options.production || r.reviewStatus === 'reviewed',
   );
-  for (const group of enumerateRecipes(source)()) {
-    if (options.locked?.some((id) => !group.some((r) => r.id === id))) continue;
-    const { menu, errors } = evaluate(group, c, lots, epoch, options.recent);
-    if (!errors.length) feasible.push(menu);
-    else {
-      for (const e of new Set(errors)) diagnostics[e] = (diagnostics[e] || 0) + 1;
-      if (!errors.includes('排除食材') && !errors.includes('忌口限制')) near.push({ menu, errors });
-    }
-  }
-  feasible.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  // Explain a menu that actually uses the user's food, instead of a fast
-  // unrelated recipe that happens to have the same number of failed rules.
-  const otherErrors = (errors: string[]) => errors.filter((e) => e !== '食材不足').length;
-  near.sort((a, b) => {
+  const compareNear = (
+    a: { menu: Menu; errors: string[] },
+    b: { menu: Menu; errors: string[] },
+  ) => {
     const x = inventoryGaps(a.menu),
       y = inventoryGaps(b.menu);
+    const otherErrors = (errors: string[]) => errors.filter((e) => e !== '食材不足').length;
     return (
       otherErrors(a.errors) - otherErrors(b.errors) ||
+      (c.maxMinutes !== null
+        ? Math.max(0, a.menu.minutes - c.maxMinutes) - Math.max(0, b.menu.minutes - c.maxMinutes)
+        : 0) ||
       x.main.length * 2 -
         x.matchedMain.length * 3 -
         (y.main.length * 2 - y.matchedMain.length * 3) ||
@@ -302,7 +373,88 @@ export function recommend(
       b.menu.score - a.menu.score ||
       a.menu.id.localeCompare(b.menu.id)
     );
-  });
+  };
+  const family = requiredDishCount(c) !== null;
+  const availability = new Map<string, { available: number; unknown: boolean }>();
+  const soonIngredients = new Set<string>();
+  const today = localDate(),
+    limitDate = new Date();
+  limitDate.setDate(limitDate.getDate() + 2);
+  const limit = localDate(limitDate);
+  for (const l of lots)
+    if (
+      l.ingredientId &&
+      l.plannedUseDate &&
+      l.plannedUseDate >= today &&
+      l.plannedUseDate <= limit
+    )
+      soonIngredients.add(l.ingredientId);
+  for (const l of lots) {
+    if (!l.ingredientId || (l.plannedUseDate && l.plannedUseDate < localDate())) continue;
+    const item = availability.get(l.ingredientId) || { available: 0, unknown: false };
+    item.available += l.quantityGrams ?? 0;
+    item.unknown ||= l.quantityGrams === null;
+    availability.set(l.ingredientId, item);
+  }
+  for (const id of c.pantry) {
+    const item = availability.get(id) || { available: 0, unknown: false };
+    item.unknown = true;
+    availability.set(id, item);
+  }
+  for (const group of enumerateRecipes(source, c)()) {
+    if (options.locked?.some((id) => !group.some((r) => r.id === id))) continue;
+    let { menu, errors } = evaluate(
+      group,
+      c,
+      lots,
+      epoch,
+      options.recent,
+      family,
+      availability,
+      soonIngredients,
+    );
+    if (family && !errors.length)
+      ({ menu, errors } = evaluate(
+        group,
+        c,
+        lots,
+        epoch,
+        options.recent,
+        false,
+        availability,
+        soonIngredients,
+      ));
+    if (!errors.length) feasible.push(menu);
+    else {
+      for (const e of new Set(errors)) diagnostics[e] = (diagnostics[e] || 0) + 1;
+      if (!errors.includes('排除食材') && !errors.includes('忌口限制')) {
+        const entry = { menu, errors };
+        if (!family || near.length < 12 || compareNear(entry, near[near.length - 1]) < 0) {
+          near.push(entry);
+          if (family) {
+            near.sort(compareNear);
+            if (near.length > 12) near.pop();
+          }
+        }
+      }
+    }
+  }
+  feasible.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  // Explain a menu that actually uses the user's food, instead of a fast
+  // unrelated recipe that happens to have the same number of failed rules.
+  if (family)
+    for (let i = 0; i < near.length; i++)
+      near[i] = evaluate(
+        near[i].menu.recipes,
+        c,
+        lots,
+        epoch,
+        options.recent,
+        false,
+        availability,
+        soonIngredients,
+      );
+  near.sort(compareNear);
   const pool = feasible.filter((m) => !options.skip?.includes(m.id));
   const menus: Menu[] = [];
   for (const m of pool) {

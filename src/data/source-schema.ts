@@ -37,11 +37,11 @@ export const roughIngredientSchema = z.object({
 });
 const sourceIngredientSchema = sourceRecipeSchema.shape.ingredients.element;
 export const roughMenuSchema = z.object({
-  id: z.string().min(1).max(500),
+  id: z.string().min(1).max(1000),
   recipes: z
     .array(sourceRecipeSchema)
     .min(1)
-    .max(3)
+    .max(6)
     .refine((r) => new Set(r.map((x) => x.id)).size === r.length, '不能重复安排相同菜谱'),
   selected: z.array(roughIngredientSchema).max(500),
   used: z.array(roughIngredientSchema).max(500),
@@ -50,6 +50,8 @@ export const roughMenuSchema = z.object({
   seasonings: z.array(sourceIngredientSchema).max(100),
   containsStaple: z.boolean(),
   score: z.number().finite(),
+  servings: z.number().int().min(1).max(6).optional(),
+  dishCount: z.number().int().min(1).max(5).optional(),
 });
 export const roughMealSchema = z.object({
   id: z.string().min(1).max(120),

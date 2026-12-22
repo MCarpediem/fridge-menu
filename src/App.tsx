@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { db, initializeDatabase } from './db/database';
 import { AccountGate, AccountPanel, useAccount } from './components/AccountGate';
-import { refreshAccount } from './services/account-api';
+import { refreshAccount,settleAccountWrites } from './services/account-api';
 import {
   categories,
   catalogVersion,
@@ -81,6 +81,7 @@ import { RoughHome } from './pages/RoughHome';
 import { RoughPlanPage, RoughSaved, SourceLibrary, SourceRecipePage } from './pages/SourceLibrary';
 import { sourceRecipes } from './domain/retrieval';
 import { FineEmptyState } from './components/FineEmptyState';
+import { recommendAsync } from './services/recommend';
 
 type Action = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 interface State {
@@ -407,7 +408,7 @@ function Shell() {
         <Modal title="从冰箱出发，好好吃一餐" onClose={() => setHelp(false)}>
           <div className="stack">
             <p>
-              ① 粗略菜谱：只点选食材名称，搭配两三道互相补充的家常菜成一顿饭，不用设置分量和热量。
+              ① 粗略菜谱：点选食材和用餐人数，按人数搭配一餐，也能自己调整菜数；不用设置分量和热量。
             </p>
             <p>② 精细菜谱：记录库存分量，按人数、热量和时间搭配整餐，完成时核对用量后扣库存。</p>
             <p>
@@ -436,6 +437,8 @@ function Home(s: State & { onAdd: () => void }) {
       favorites={s.favorites}
       action={s.action}
       storageError={s.storageError}
+      conditions={s.conditions}
+      onConditionsChange={s.setConditions}
     />
   ) : (
     <FineHome {...s} />
@@ -484,13 +487,15 @@ function FineHome(s: State & { onAdd: () => void }) {
       return;
     }
     setBusy(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
+        await settleAccountWrites();
+        const latest=await db.transaction('r',[db.inventoryLots,db.meta],async()=>({lots:await db.inventoryLots.toArray(),epoch:(await db.meta.get('dataEpoch'))?.value||0}));
         const skip = next && !stale ? seen : [];
-        const nextResult = recommend(active, lots, epoch, { skip, recent });
+        const nextResult = await recommendAsync(active, latest.lots, latest.epoch, { skip, recent });
         setResult(nextResult);
         setResultKey(JSON.stringify(active));
-        setResultEpoch(epoch);
+        setResultEpoch(latest.epoch);
         setSeen([...skip, ...nextResult.menus.map((m) => m.id)]);
         if (nextResult.total && !nextResult.menus.length)
           s.notify('符合条件的菜单已经全部展示，可以修改条件重新推荐');
@@ -511,8 +516,21 @@ function FineHome(s: State & { onAdd: () => void }) {
       navigate(`/plans/${p.id}`);
     }, '菜单已保存为计划，还没有扣减库存');
   }
-  function replace(m: Menu, id: string) {
-    const r = replaceDish(m, id, c, lots, epoch);
+  async function replace(m: Menu, id: string) {
+    setBusy(true);
+    let r: Recommendation;
+    try {
+      r = await recommendAsync(c, lots, epoch, {
+        locked: m.recipes.filter((r) => r.id !== id).map((r) => r.id),
+        source: recipes.filter((r) => r.id !== id),
+        skip: [m.id],
+      });
+    } catch (error) {
+      s.notify(error instanceof Error ? error.message : '换菜失败');
+      return;
+    } finally {
+      setBusy(false);
+    }
     if (!r.menus.length) {
       s.notify('没有满足全部条件的替换项，已保留原菜单。可以主动调整时间、热量或补买条件。');
       return;
@@ -772,7 +790,7 @@ function FineHome(s: State & { onAdd: () => void }) {
                   key={m.id}
                   menu={m}
                   index={i}
-                  stale={stale}
+                  stale={stale || busy}
                   saved={s.favorites.some((f) => f.id === `${m.id}:${m.servings}`)}
                   onDetail={() => setSelected(m)}
                   onPlan={() => plan(m)}
@@ -879,6 +897,8 @@ function Inventory(s: State & { onAdd: () => void; onEdit: (lot: Lot) => void })
       favorites={s.favorites}
       action={s.action}
       storageError={s.storageError}
+      conditions={s.conditions}
+      onConditionsChange={s.setConditions}
       inventory
     />
   ) : (

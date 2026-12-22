@@ -5,6 +5,7 @@ import { inventoryGaps, resourceNames, type Recommendation } from '../domain/eng
 import { grams, localDate, type Conditions, type Lot, type Menu } from '../domain/types';
 import { roughIngredientsFromInventory } from '../services/rough';
 import { Modal } from './Modal';
+import { requiredDishCount, fineMenuSizeText } from '../domain/meal-size';
 export function FineEmptyState({
   result,
   conditions,
@@ -56,10 +57,19 @@ export function FineEmptyState({
         这里使用 {recipes.length}{' '}
         道精细配方，同时核对整餐用量、热量、时间和厨具。缺米面或油盐也会被排除。
       </p>
+      {requiredDishCount(conditions) !== null && (
+        <p className="notice">
+          当前要求：{conditions.servings} 人，{requiredDishCount(conditions)} 道菜 +
+          主食。没有符合条件时不会自动缩减成两道菜；可调整时间、补料，或主动修改菜数。
+        </p>
+      )}
       {example && (
         <section className="fine-gap-example">
           <p className="eyebrow">拿这套搭配具体看一看</p>
           <h4>{example.menu.recipes.map((r) => r.name).join(' + ')}</h4>
+          <p className="fine-size-label">
+            {example.menu.servings} 人份 · {fineMenuSizeText(example.menu.recipes)}
+          </p>
           {gaps!.matchedMain.length > 0 && (
             <p>
               能用上：{gaps!.matchedMain.map((m) => ingredientMap[m.ingredientId].name).join('、')}

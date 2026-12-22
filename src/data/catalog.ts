@@ -1,6 +1,6 @@
 import type { Category, Ingredient, Recipe, Role, Resource } from '../domain/types';
 import sourceRecipeData from './source-recipes.json';
-export const catalogVersion = 'demo-2026.12.22.4';
+export const catalogVersion = 'demo-2026.12.22.5';
 export const nutritionSources = [
   {
     id: 'demo-estimates',

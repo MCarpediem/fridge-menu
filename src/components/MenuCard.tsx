@@ -2,6 +2,7 @@ import { ArrowRight, Clock3, Heart, RefreshCw, Utensils } from 'lucide-react';
 import type { Menu } from '../domain/types';
 import { grams } from '../domain/types';
 import { ingredientMap } from '../data/catalog';
+import { fineMenuSizeText } from '../domain/meal-size';
 export function MenuCard({
   menu,
   index,
@@ -59,7 +60,9 @@ export function MenuCard({
         </button>
       </div>
       <div className="menu-card-body">
-        <p className="eyebrow">{menu.servings} 人份 · 本地菜谱搭配</p>
+        <p className="eyebrow">
+          {menu.servings} 人份 · {fineMenuSizeText(menu.recipes)}
+        </p>
         <h3>{menu.recipes.map((r) => r.name).join(' + ')}</h3>
         <div className="meal-stats">
           <strong>

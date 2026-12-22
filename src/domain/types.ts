@@ -59,6 +59,7 @@ export interface Lot {
 }
 export interface Conditions {
   servings: number;
+  dishCount?: number | null;
   calories: [number, number] | null;
   maxMinutes: number | null;
   allowShopping: boolean;
