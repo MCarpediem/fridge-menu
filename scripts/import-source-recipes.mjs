@@ -1,9 +1,13 @@
 // Build-time import only. The deployed browser makes no requests to GitHub.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { sourceRecipeSchema } from '../src/data/source-schema.ts';
-import { ingredients as standardIngredients } from '../src/data/catalog.ts';
+import { ingredients as standardIngredients, resolveIngredientName } from '../src/data/catalog.ts';
+const names = [...new Set(standardIngredients.flatMap((i) => [i.name, ...i.aliases]))];
 const standardNames = Object.fromEntries(
-  standardIngredients.flatMap((i) => [i.name, ...i.aliases].map((name) => [name, i.id])),
+  names.flatMap((name) => {
+    const ingredient = resolveIngredientName(name);
+    return ingredient ? [[name, ingredient.id]] : [];
+  }),
 );
 const revision = '060a7433067336951686c23c9c9c0cf0bc87a32b';
 const treeResponse = await fetch(

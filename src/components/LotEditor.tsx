@@ -103,10 +103,13 @@ export function LotEditor({
               ))}
           </div>
         )}
+        {!selected && !name && (
+          <button type="button" className="text-button" onClick={() => setName('蘑菇')}>
+            挑选菌菇：香菇、平菇、杏鲍菇等
+          </button>
+        )}
         {!selected && findIngredientsByName(name).length > 1 && (
-          <p className="notice">
-            “{name}”有不同种类，请点选具体食材。四季豆和长豆角（豇豆）分别记录。
-          </p>
+          <p className="notice">“{name}”有不同种类，请点选具体食材。不同品种和干鲜状态分别记录。</p>
         )}
         {name.trim() &&
           !selected &&

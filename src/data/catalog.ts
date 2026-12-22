@@ -1,5 +1,5 @@
 import type { Category, Ingredient, Recipe, Role, Resource } from '../domain/types';
-export const catalogVersion = 'demo-2026.12.22.2';
+export const catalogVersion = 'demo-2026.12.22.3';
 export const nutritionSources = [
   {
     id: 'demo-estimates',
@@ -38,9 +38,16 @@ const groups: [Category, [string, string, number | null, string?][]][] = [
       ['peas', '豌豆', 81],
       ['beans', '四季豆', 31, '豆角、菜豆'],
       ['long-beans', '长豆角（豇豆）', null, '豆角、长豆角、豇豆'],
-      ['mushroom', '鲜香菇', 34],
-      ['button', '口蘑', 22],
-      ['enoki', '金针菇', 37],
+      ['mushroom', '鲜香菇', 34, '香菇、蘑菇、菌菇'],
+      ['button', '口蘑', 22, '蘑菇、菌菇'],
+      ['enoki', '金针菇', 37, '蘑菇、菌菇'],
+      ['oyster-mushroom', '平菇', null, '蘑菇、菌菇'],
+      ['king-oyster', '杏鲍菇', null, '蘑菇、菌菇'],
+      ['crab-mushroom', '蟹味菇', null, '蘑菇、菌菇'],
+      ['white-shimeji', '白玉菇', null, '蘑菇、菌菇'],
+      ['seafood-mushroom', '海鲜菇', null, '蘑菇、菌菇'],
+      ['tea-tree-mushroom', '鲜茶树菇', null, '茶树菇、蘑菇、菌菇'],
+      ['dried-shiitake', '干香菇', null, '干冬菇、蘑菇、菌菇'],
       ['wood-ear', '泡发木耳', 27],
       ['lotus', '莲藕', 74],
       ['radish', '白萝卜', 18],
@@ -196,7 +203,7 @@ export const ingredients: Ingredient[] = groups.flatMap(([category, rows]) =>
     kcalPer100g: kcal,
     aliases: aliases?.split('、') || [],
     state: cooked.has(id) ? 'cooked' : ready.has(id) ? 'readyToEat' : 'raw',
-    nutritionSourceId: 'demo-estimates',
+    nutritionSourceId: kcal === null ? null : 'demo-estimates',
     unitConversions: units[id]
       ? [{ unit: units[id][0], grams: units[id][1], estimated: true }]
       : [],
@@ -212,6 +219,18 @@ export const ingredients: Ingredient[] = groups.flatMap(([category, rows]) =>
   })),
 );
 export const ingredientMap = Object.fromEntries(ingredients.map((i) => [i.id, i]));
+export const mushroomIngredients = [
+  'mushroom',
+  'button',
+  'enoki',
+  'oyster-mushroom',
+  'king-oyster',
+  'crab-mushroom',
+  'white-shimeji',
+  'seafood-mushroom',
+  'tea-tree-mushroom',
+  'dried-shiitake',
+].map((id) => ingredientMap[id]);
 export function findIngredientsByName(name: string) {
   const clean = name.replace(/\s/g, '').toLowerCase();
   const exact = ingredients.filter((i) => i.name.replace(/\s/g, '').toLowerCase() === clean);

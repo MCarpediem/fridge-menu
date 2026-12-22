@@ -1,8 +1,17 @@
 import imported from '../data/source-recipes.json';
 import { sourceRecipeSchema } from '../data/source-schema';
-import { ingredientMap } from '../data/catalog';
+import { ingredientMap, resolveIngredientName } from '../data/catalog';
 import type { RoughIngredient, SourceIngredient, SourceRecipe } from './source-types';
-export const sourceRecipes: SourceRecipe[] = sourceRecipeSchema.array().parse(imported);
+export const sourceRecipes: SourceRecipe[] = sourceRecipeSchema
+  .array()
+  .parse(imported)
+  .map((recipe) => ({
+    ...recipe,
+    ingredients: recipe.ingredients.map((i) => ({
+      ...i,
+      ingredientId: i.ingredientId ?? resolveIngredientName(i.name)?.id ?? null,
+    })),
+  }));
 export const sourceRecipeMap = Object.fromEntries(sourceRecipes.map((r) => [r.id, r]));
 export const sourceFoodIngredients = [
   ...new Map(

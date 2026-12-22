@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check, Heart, Plus, Search, Sprout, X } from 'lucide-react';
-import { ingredients, searchIngredients, findIngredientsByName } from '../data/catalog';
+import {
+  ingredients,
+  searchIngredients,
+  findIngredientsByName,
+  mushroomIngredients,
+} from '../data/catalog';
 import {
   ingredientKey,
   retrieveRecipes,
@@ -123,7 +128,6 @@ export function RoughHome({
     'cabbage',
     'spinach',
     'lettuce',
-    'mushroom',
     'garlic',
     'scallion',
     'eggplant',
@@ -201,6 +205,27 @@ export function RoughHome({
               );
             })}
           </div>
+          {!query && (
+            <fieldset className="mushroom-picker">
+              <legend>常见菌菇</legend>
+              <div className="rough-ingredient-options">
+                {mushroomIngredients.map((i) => {
+                  const checked = selected.some((s) => s.ingredientId === i.id);
+                  return (
+                    <button
+                      key={i.id}
+                      aria-pressed={checked}
+                      className={checked ? 'is-selected' : ''}
+                      onClick={() => toggle(i.name, i.id)}
+                      disabled={!!storageError}
+                    >
+                      {checked ? <Check size={15} /> : <Plus size={15} />} {i.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           {query && !choices.length && (
             <p className="field-note">没有标准匹配，也可以在下面直接记下食材名字。</p>
           )}
