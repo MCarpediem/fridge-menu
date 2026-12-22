@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-e2e/
+dist-cloud-test/
+test-results/
+playwright-report/
+.npm-cache/
+*.log
+tsconfig.tsbuildinfo
+server-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+.publish-tools/

@@ -1,0 +1,177 @@
+import { useState } from 'react';
+import { Search } from 'lucide-react';
+import {
+  ingredients,
+  ingredientMap,
+  searchIngredients,
+  findIngredientsByName,
+} from '../data/catalog';
+import { saveLot } from '../services/storage';
+import type { Lot } from '../domain/types';
+import { Modal } from './Modal';
+export function LotEditor({
+  lot,
+  onClose,
+  onSaved,
+}: {
+  lot?: Lot;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(
+      lot?.ingredientId
+        ? ingredientMap[lot.ingredientId]?.name || lot.customName
+        : lot?.customName || '',
+    ),
+    [selected, setSelected] = useState(lot?.ingredientId || ''),
+    [amount, setAmount] = useState(lot?.quantityGrams?.toString() || ''),
+    [unit, setUnit] = useState('克'),
+    [date, setDate] = useState(lot?.plannedUseDate || ''),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  const ingredient = ingredientMap[selected];
+  const conversion = ingredient?.unitConversions.find((u) => u.unit === unit);
+  const actual =
+    amount === '' ? null : Math.round(Number(amount) * (conversion?.grams || 1) * 10) / 10;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError('请输入食材名称');
+      return;
+    }
+    setBusy(true);
+    try {
+      const matches = findIngredientsByName(name);
+      if (!selected && matches.length > 1)
+        throw Error(`请选择具体种类：${matches.map((i) => i.name).join('、')}`);
+      const exact = matches[0];
+      await saveLot({
+        id: lot?.id || crypto.randomUUID(),
+        ingredientId: selected || exact?.id || null,
+        customName: selected || exact ? '' : name.trim(),
+        quantityGrams: actual,
+        plannedUseDate: date || null,
+        revision: lot?.revision || 0,
+      });
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '保存失败，请重试');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title={lot ? '编辑食材批次' : '给冰箱添点食材'} onClose={onClose}>
+      <form onSubmit={submit} className="stack">
+        <label>
+          食材名称
+          <span className="input-icon">
+            <Search size={17} />
+            <input
+              autoComplete="off"
+              autoFocus
+              required
+              maxLength={80}
+              placeholder="搜索名称或别名，如番茄、马铃薯"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setSelected('');
+                setUnit('克');
+              }}
+            />
+          </span>
+        </label>
+        {!selected && (
+          <div className="ingredient-suggestions">
+            {searchIngredients(name)
+              .slice(0, 12)
+              .map((i) => (
+                <button
+                  type="button"
+                  key={i.id}
+                  onClick={() => {
+                    setSelected(i.id);
+                    setName(i.name);
+                    setUnit('克');
+                  }}
+                >
+                  {i.name}
+                  <small>{i.state === 'cooked' ? '熟重' : i.category}</small>
+                </button>
+              ))}
+          </div>
+        )}
+        {!selected && findIngredientsByName(name).length > 1 && (
+          <p className="notice">
+            “{name}”有不同种类，请点选具体食材。四季豆和长豆角（豇豆）分别记录。
+          </p>
+        )}
+        {name.trim() &&
+          !selected &&
+          !ingredients.some((i) => i.name === name.trim() || i.aliases.includes(name.trim())) && (
+            <p className="notice">
+              将保存为自定义食材。尚未映射标准食材，因此不参与推荐与营养计算。
+            </p>
+          )}
+        <div className="inline-fields">
+          <label>
+            数量（可留空）
+            <input
+              aria-label="数量"
+              type="number"
+              min="0"
+              max="1000000"
+              step="0.1"
+              placeholder="未知"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+          <label>
+            单位
+            <select aria-label="单位" value={unit} onChange={(e) => setUnit(e.target.value)}>
+              <option>克</option>
+              {ingredient?.unitConversions.map((u) => (
+                <option key={u.unit}>{u.unit}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {conversion && (
+          <p className="notice">
+            {ingredient.name} 1 {unit}约 {conversion.grams} 克可食部（估算）。
+            {actual !== null ? `本次数量约 ${actual} 克。` : ''}可改用克填写实际重量。
+          </p>
+        )}
+        {ingredient && ingredient.kcalPer100g === null && (
+          <p className="field-note">
+            该食材暂未收录热量数据，精细模式可在热量不限时使用；不会把未知热量算作 0。
+          </p>
+        )}
+        <p className="field-note">
+          {ingredient?.state === 'cooked'
+            ? '此条目按熟重记录。'
+            : '默认记录可食部生重；调味品等按商品状态记录。'}
+          数量留空表示未知，0 表示已用完。
+        </p>
+        <label>
+          计划使用日期（可选）
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        <p className="field-note">
+          这是你计划使用的日期，不是保质期或食品安全判断。过日期的批次默认不参与推荐。
+        </p>
+        {error && (
+          <p role="alert" className="error-message">
+            {error}
+          </p>
+        )}
+        <button className="primary full" disabled={busy} type="submit">
+          {busy ? '正在保存…' : lot ? '保存修改' : '加入我的食材'}
+        </button>
+      </form>
+    </Modal>
+  );
+}

@@ -1,0 +1,19 @@
+name: Check optional self-hosted container
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: docker build -t shiwei-account .
+      - run: |
+          docker run -d --name shiwei-test -e NODE_ENV=development -p 8787:8787 shiwei-account
+          for i in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:8787/api/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs shiwei-test
+          exit 1

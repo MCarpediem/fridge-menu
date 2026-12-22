@@ -1,0 +1,192 @@
+.account-loading {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #6f8760;
+}
+.account-landing {
+  max-width: 1080px;
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 64px 32px;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 74px;
+  align-items: center;
+}
+.account-intro > .brand {
+  margin-bottom: 64px;
+}
+.account-intro .eyebrow {
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+.account-intro h1 {
+  font-size: 38px;
+  line-height: 1.6;
+  color: #30543e;
+  margin: 15px 0 20px;
+}
+.account-intro > p:not(.eyebrow) {
+  font-size: 15px;
+  color: #859575;
+  line-height: 2;
+}
+.account-promises {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 40px;
+  font-size: 13px;
+  color: #7e936c;
+}
+.account-promises > span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.login-panel {
+  padding: 32px;
+  border-radius: 18px;
+  box-shadow: 0 10px 45px #334c3210;
+}
+.login-panel h2 {
+  font-size: 22px;
+  margin-top: 25px;
+}
+.login-panel > p {
+  font-size: 12px;
+  color: #95a187;
+  line-height: 1.9;
+  margin: 10px 0 24px;
+}
+.login-panel > .field-note {
+  margin-bottom: 0;
+}
+.account-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid #e1e7d9;
+  gap: 20px;
+}
+.account-tabs button {
+  border-radius: 0;
+  color: #95a486;
+  padding: 12px;
+  border-bottom: 2px solid transparent;
+}
+.account-tabs button[aria-pressed='true'] {
+  color: #477346;
+  border-bottom-color: #527c4c;
+}
+.login-panel label > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.login-panel input {
+  font-size: 14px;
+}
+.account-sync {
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.account-sync-banner {
+  border: 1px solid #e7d8bc;
+  background: #fcf8ed;
+  max-width: 1120px;
+  margin: 16px auto;
+  padding: 12px 16px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 12px;
+  color: #9e835b;
+}
+.account-sync-banner > span {
+  flex: 1;
+}
+.account-sync-banner > button {
+  white-space: nowrap;
+}
+.account-panel .account-username {
+  display: block;
+  font-size: 22px;
+  color: #547c47;
+  margin: 8px 0;
+}
+.account-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.password-form {
+  padding-top: 22px;
+  margin-top: 20px;
+  border-top: 1px solid #e3e9db;
+}
+.account-panel > p {
+  color: #8c9e7c;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.password-form label {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .account-landing {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    padding: 30px 22px 45px;
+    gap: 28px;
+  }
+  .account-intro > .brand {
+    margin-bottom: 30px;
+  }
+  .account-intro h1 {
+    font-size: 29px;
+    line-height: 1.5;
+    margin: 12px 0;
+  }
+  .account-intro > p:not(.eyebrow) {
+    font-size: 13px;
+  }
+  .account-promises {
+    margin-top: 22px;
+    gap: 10px;
+    font-size: 11px;
+  }
+  .login-panel {
+    padding: 24px 20px;
+  }
+  .login-panel h2 {
+    font-size: 20px;
+  }
+  .account-sync-banner {
+    margin: 12px 20px;
+    padding: 10px 13px;
+  }
+  .account-sync {
+    font-size: 10px;
+  }
+  .account-sync-banner {
+    flex-wrap: wrap;
+  }
+}
+.account-panel {
+  min-width: 0;
+  margin-bottom: 24px;
+}
+.account-panel .account-username {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.account-sync-banner > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

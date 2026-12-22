@@ -1,0 +1,8 @@
+node_modules
+dist
+.npm-cache
+test-results
+playwright-report
+package-lock.json
+产品PRD.md
+技术PRD.md
