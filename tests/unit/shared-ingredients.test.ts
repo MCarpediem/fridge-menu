@@ -9,6 +9,12 @@ import {
 import { sourceRecipes, ingredientKey, retrieveRecipes } from '../../src/domain/retrieval';
 import { matchInventory, energy } from '../../src/domain/engine';
 describe('粗略与精细共享食材目录', () => {
+  it('原来已映射的菜谱名称继续指向同一食材，不产生断开的重复项', () => {
+    expect(resolveIngredientName('猪肉')?.id).toBe('pork');
+    expect(resolveIngredientName('葱')?.id).toBe('scallion');
+    expect(ingredientKey({ name: '猪肉', ingredientId: null })).toBe('pork');
+    expect(ingredients.some((i) => i.id === 'source:猪肉')).toBe(false);
+  });
   it('猪里脊及别名是同一独立食材，不误当猪瘦肉', () => {
     for (const name of ['猪里脊', '猪里脊肉', '里脊猪肉'])
       expect(resolveIngredientName(name)?.id).toBe('pork-tenderloin');

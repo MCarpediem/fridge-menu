@@ -200,7 +200,7 @@ const units: Record<string, [string, number]> = {
   milk: ['袋', 250],
   bread: ['片', 30],
 };
-export const standardIngredients: Ingredient[] = groups.flatMap(([category, rows]) =>
+const baseIngredients: Ingredient[] = groups.flatMap(([category, rows]) =>
   rows.map(([id, name, kcal, aliases]) => ({
     catalogOrigin: 'standard' as const,
     id,
@@ -224,6 +224,26 @@ export const standardIngredients: Ingredient[] = groups.flatMap(([category, rows
             : [],
   })),
 );
+// Preserve aliases already mapped explicitly in the reviewed source import;
+// otherwise names such as 猪肉 / 葱 would become duplicate, disconnected entries.
+export const standardIngredients: Ingredient[] = baseIngredients.map((ingredient) => ({
+  ...ingredient,
+  aliases: [
+    ...new Set([
+      ...ingredient.aliases,
+      ...sourceRecipeData.flatMap((recipe) =>
+        recipe.ingredients
+          .filter(
+            (item) =>
+              item.ingredientId === ingredient.id &&
+              item.name !== ingredient.name &&
+              item.name.length <= 80,
+          )
+          .map((item) => item.name),
+      ),
+    ]),
+  ],
+}));
 // Both modes use one catalogue. Recipe-only names have stable IDs and unknown
 // nutrition rather than being searchable in only one mode or treated as zero kcal.
 const knownNames = new Set(standardIngredients.flatMap((i) => [i.name, ...i.aliases]));
