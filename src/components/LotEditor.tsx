@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Search } from 'lucide-react';
 import {
-  ingredients,
+  selectableIngredients,
   ingredientMap,
   searchIngredients,
   findIngredientsByName,
@@ -119,7 +119,9 @@ export function LotEditor({
         )}
         {name.trim() &&
           !selected &&
-          !ingredients.some((i) => i.name === name.trim() || i.aliases.includes(name.trim())) && (
+          !selectableIngredients.some(
+            (i) => i.name === name.trim() || i.aliases.includes(name.trim()),
+          ) && (
             <p className="notice">
               将保存为自定义食材。尚未映射标准食材，因此不参与推荐与营养计算。
             </p>

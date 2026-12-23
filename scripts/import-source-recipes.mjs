@@ -1,7 +1,7 @@
 // Build-time import only. The deployed browser makes no requests to GitHub.
 import { writeFile, mkdir } from 'node:fs/promises';
 import { sourceRecipeSchema } from '../src/data/source-schema.ts';
-import { ingredients as standardIngredients, resolveIngredientName } from '../src/data/catalog.ts';
+import { selectableIngredients as standardIngredients, resolveIngredientName } from '../src/data/catalog.ts';
 const names = [...new Set(standardIngredients.flatMap((i) => [i.name, ...i.aliases]))];
 const standardNames = Object.fromEntries(
   names.flatMap((name) => {

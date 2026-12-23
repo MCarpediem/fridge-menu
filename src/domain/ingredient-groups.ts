@@ -1,4 +1,4 @@
-import { ingredients, mushroomIngredients } from '../data/catalog';
+import { selectableIngredients, mushroomIngredients, canonicalIngredientId } from '../data/catalog';
 import { ingredientKey } from './retrieval';
 import type { Ingredient } from './types';
 import { isIngredientName } from '../data/ingredient-names';
@@ -24,7 +24,13 @@ export const ingredientGroups = [
   },
   { id: 'other', name: '其他食材', defaults: [] },
 ];
-const fungi = new Set([...mushroomIngredients.map((i) => i.id), 'wood-ear']);
+const fungi = new Set([
+  ...mushroomIngredients.map((i) => i.id),
+  'wood-ear',
+  'source:干木耳',
+  'source:银耳',
+  'source:虫草花',
+]);
 const aromatics = new Set(['garlic', 'ginger', 'scallion', 'cilantro']);
 export function ingredientGroup(i: Ingredient) {
   if (fungi.has(i.id)) return 'mushroom';
@@ -34,24 +40,22 @@ export function ingredientGroup(i: Ingredient) {
   if (i.category === '水产') return 'seafood';
   if (i.category === '蛋奶豆') return 'eggBean';
   if (i.category === '主食') return 'staple';
-  // Browsing groups do not change ingredient identity or nutritional matching.
-  if (/菇|木耳|菌/.test(i.name)) return 'mushroom';
-  if (/虾|鱼|蟹|蛤|贝|鱿|蚝|鲍|海参/.test(i.name)) return 'seafood';
-  if (/蛋|豆腐|豆干|牛奶|酸奶|奶酪|豆浆/.test(i.name)) return 'eggBean';
-  if (/猪|牛|羊|鸡|鸭|鹅|肉|排骨|香肠/.test(i.name)) return 'meat';
-  if (/米|面条|面粉|粉丝|面包|馒头|燕麦/.test(i.name)) return 'staple';
-  if (/菜|瓜|茄|萝卜|笋|藕|芹|菠菜|豇豆|土豆/.test(i.name)) return 'vegetable';
   return 'other';
 }
 export function rankedIngredientGroups(usage: Record<string, number>) {
+  const counts: Record<string, number> = {};
+  for (const [id, count] of Object.entries(usage)) {
+    const canonical = canonicalIngredientId(id);
+    counts[canonical] = (counts[canonical] || 0) + count;
+  }
   return ingredientGroups.map((group) => ({
     ...group,
-    items: ingredients
+    items: selectableIngredients
       .filter((i) => isIngredientName(i.name) && ingredientGroup(i) === group.id)
       .sort((a, b) => {
         const habit =
-          (usage[ingredientKey({ ingredientId: b.id, name: b.name })] || 0) -
-          (usage[ingredientKey({ ingredientId: a.id, name: a.name })] || 0);
+          (counts[ingredientKey({ ingredientId: b.id, name: b.name })] || 0) -
+          (counts[ingredientKey({ ingredientId: a.id, name: a.name })] || 0);
         const position = (i: Ingredient) => {
           const index = group.defaults.indexOf(i.id);
           return index < 0 ? 1000 + Number(i.catalogOrigin === 'recipe') : index;

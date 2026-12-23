@@ -1,10 +1,27 @@
-import { ingredients, recipes, nutritionSources } from '../src/data/catalog';
+import {
+  ingredients,
+  recipes,
+  nutritionSources,
+  selectableIngredients,
+  resolveIngredientName,
+} from '../src/data/catalog';
+import { isIngredientName } from '../src/data/ingredient-names';
 import { recipeSchema } from '../src/data/schema';
 import { ingredientClosure, scheduleRecipes } from '../src/domain/engine';
 import { sourceRecipes } from '../src/domain/retrieval';
 const errors: string[] = [];
 const release = process.argv.includes('--release');
 const ingredientIds = new Set(ingredients.map((i) => i.id));
+const normalizedChoices = selectableIngredients.map((i) => i.name.replace(/\s/g, '').toLowerCase());
+if (new Set(normalizedChoices).size !== selectableIngredients.length)
+  errors.push('可选食材名称重复');
+if (new Set(selectableIngredients.map((i) => i.id)).size !== selectableIngredients.length)
+  errors.push('可选食材 ID 重复');
+for (const i of selectableIngredients) {
+  if (!isIngredientName(i.name)) errors.push(`${i.name} 不是单一具体食材`);
+  if (!ingredientIds.has(i.id) || resolveIngredientName(i.name)?.id !== i.id)
+    errors.push(`${i.name} 审校食材引用或别名冲突`);
+}
 if (new Set(sourceRecipes.map((r) => r.id)).size !== sourceRecipes.length)
   errors.push('来源菜谱 ID 重复');
 for (const r of sourceRecipes) {
@@ -60,5 +77,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `内容结构校验通过：${sourceRecipes.length} 道来源菜谱，${ingredients.length} 项食材，${recipes.length} 道精细开发配方。${release ? '正式内容审核通过。' : '精细配方与营养值仍待审核；正式发布请运行 npm run validate:release。'}`,
+  `内容结构校验通过：${sourceRecipes.length} 道来源菜谱，${selectableIngredients.length} 项可选食材（${ingredients.length} 项兼容登记），${recipes.length} 道精细开发配方。${release ? '正式内容审核通过。' : '精细配方与营养值仍待审核；正式发布请运行 npm run validate:release。'}`,
 );

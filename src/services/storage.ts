@@ -6,9 +6,16 @@ import {
   quantity,
   settingsSchema,
 } from '../data/schema';
-import { catalogVersion, ingredientMap, recipeMap } from '../data/catalog';
+import {
+  catalogVersion,
+  ingredientMap,
+  recipeMap,
+  selectableIngredientMap,
+  canonicalIngredientId,
+} from '../data/catalog';
 import { evaluate } from '../domain/engine';
 import { accountCommand, isAccountDatabase, accountBackup } from './account-api';
+import { isIngredientName } from '../data/ingredient-names';
 import {
   recordIngredientSelection,
   readIngredientUsage,
@@ -28,6 +35,19 @@ export async function saveLot(value: Lot, database = db) {
   const lot = lotSchema.parse(value);
   await database.transaction('rw', database.inventoryLots, database.meta, async () => {
     const current = await database.inventoryLots.get(lot.id);
+    if (
+      (!current || current.ingredientId !== lot.ingredientId) &&
+      lot.ingredientId &&
+      !selectableIngredientMap[canonicalIngredientId(lot.ingredientId)]
+    )
+      throw Error('这个旧食材选项未通过审校，请从食材列表重新选择');
+    if (
+      (!current ||
+        current.ingredientId !== lot.ingredientId ||
+        current.customName !== lot.customName) &&
+      !isIngredientName(ingredientMap[lot.ingredientId || '']?.name || lot.customName)
+    )
+      throw Error('请每次选择一种具体食材，不填写组合、品牌调料、厨具或说明文字');
     if (current && current.revision !== lot.revision)
       throw Error('食材已在其他页面修改，请重新打开核对');
     await database.inventoryLots.put({ ...lot, revision: lot.revision + 1 });

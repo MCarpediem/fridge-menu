@@ -30,6 +30,29 @@ const lot = (id: string, ingredientId = 'beef'): Lot => ({
   revision: 0,
 });
 describe('常选习惯与可撤销的食材重置', () => {
+  it('新录入拒绝组合与品牌杂项，旧重复项可一次移除且不增加习惯次数', async () => {
+    for (const name of ['葱、姜', '配菜', '厨房纸', '李大厨牌子的炒菜料']) {
+      await expect(toggleRoughIngredient({ name, ingredientId: null }, db)).rejects.toThrow(
+        '一种具体食材',
+      );
+      await expect(
+        saveLot({ ...lot(name), ingredientId: null, customName: name }, db),
+      ).rejects.toThrow('一种具体食材');
+    }
+    await db.roughIngredients.bulkAdd([
+      { id: 'source:内脂豆腐', name: '内脂豆腐', ingredientId: 'source:内脂豆腐' },
+      { id: 'source:内酯豆腐', name: '内酯豆腐', ingredientId: 'source:内酯豆腐' },
+    ]);
+    await toggleRoughIngredient({ name: '内酯豆腐', ingredientId: 'source:内酯豆腐' }, db);
+    expect(await db.roughIngredients.count()).toBe(0);
+    expect(await readIngredientUsage(db)).toEqual({});
+    await toggleRoughIngredient({ name: '内脂豆腐', ingredientId: 'source:内脂豆腐' }, db);
+    expect((await db.roughIngredients.toArray())[0]).toEqual({
+      id: 'source:内酯豆腐',
+      name: '内酯豆腐',
+      ingredientId: 'source:内酯豆腐',
+    });
+  });
   it('仅实际加入时增加次数，移除与编辑数量不增加次数', async () => {
     const value = { name: '生菜', ingredientId: 'lettuce' };
     await toggleRoughIngredient(value, db);

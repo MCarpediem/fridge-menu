@@ -5,10 +5,10 @@ import {
   searchIngredients,
   resolveIngredientName,
   findIngredientsByName,
+  selectableIngredients,
 } from '../../src/data/catalog';
 import { sourceRecipes, ingredientKey, retrieveRecipes } from '../../src/domain/retrieval';
 import { matchInventory, energy } from '../../src/domain/engine';
-import { isIngredientName } from '../../src/data/ingredient-names';
 describe('粗略与精细共享食材目录', () => {
   it('原来已映射的菜谱名称继续指向同一食材，不产生断开的重复项', () => {
     expect(resolveIngredientName('猪肉')?.id).toBe('pork');
@@ -23,18 +23,22 @@ describe('粗略与精细共享食材目录', () => {
     expect(ingredientMap['pork-tenderloin'].id).not.toBe('pork');
     expect(ingredientMap['pork-tenderloin'].kcalPer100g).toBeNull();
   });
-  it('所有可录入长度的菜谱食材名称都可以从共同目录找到，泛称仍需选具体品种', () => {
-    for (const recipe of sourceRecipes)
-      for (const item of recipe.ingredients.filter(
-        (i) => i.kind === 'food' && i.name.length <= 80 && isIngredientName(i.name),
-      )) {
-        expect(
-          searchIngredients(item.name).length,
-          `${recipe.name} / ${item.name}`,
-        ).toBeGreaterThan(0);
-        if (findIngredientsByName(item.name).length === 1)
-          expect(item.ingredientId, `${recipe.name} / ${item.name}`).not.toBeNull();
-      }
+  it('已审核食材在两种模式共用目录可找到，不再要求原文说明成为选项', () => {
+    for (const item of selectableIngredients) {
+      expect(
+        searchIngredients(item.name).some((i) => i.id === item.id),
+        item.name,
+      ).toBe(true);
+      expect(
+        findIngredientsByName(item.name).map((i) => i.id),
+        item.name,
+      ).toEqual([item.id]);
+    }
+    expect(searchIngredients('李大厨牌子的炒菜料')).toEqual([]);
+    const recipe = sourceRecipes.find((r) =>
+      r.ingredients.some((i) => i.name === '李大厨牌子的炒菜料'),
+    )!;
+    expect(recipe.ingredients.some((i) => i.name === '李大厨牌子的炒菜料')).toBe(true);
   });
   it('菜谱名称条目有稳定 ID、未知计量状态和营养，不是假造数值', () => {
     const entry = resolveIngredientName('梅头猪肉')!;

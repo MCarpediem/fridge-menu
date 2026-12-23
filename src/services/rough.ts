@@ -2,10 +2,16 @@ import { db, type FridgeDB } from '../db/database';
 import { roughIngredientSchema, roughMenuSchema, sourceRecipeSchema } from '../data/source-schema';
 import { ingredientKey } from '../domain/retrieval';
 import type { RecipeMode, RoughIngredient, RoughMenu, SourceRecipe } from '../domain/source-types';
-import { ingredientMap } from '../data/catalog';
+import {
+  ingredientMap,
+  canonicalIngredientId,
+  selectableIngredientMap,
+  resolveIngredientName,
+} from '../data/catalog';
 import { localDate, type Lot } from '../domain/types';
 import { accountCommand, isAccountDatabase } from './account-api';
 import { recordIngredientSelection } from './ingredient-usage';
+import { isIngredientName } from '../data/ingredient-names';
 export function roughIngredientsFromInventory(lots: Lot[], today = localDate()): RoughIngredient[] {
   return [
     ...new Map(
@@ -49,9 +55,21 @@ export async function toggleRoughIngredient(
   if (isAccountDatabase(database)) return accountCommand('toggleRoughIngredient', { ingredient });
   const id = ingredientKey(ingredient);
   await database.transaction('rw', database.roughIngredients, database.meta, async () => {
-    if (await database.roughIngredients.get(id)) await database.roughIngredients.delete(id);
+    const equivalent = (await database.roughIngredients.toArray()).filter(
+      (i) => ingredientKey(i) === id,
+    );
+    if (equivalent.length) await database.roughIngredients.bulkDelete(equivalent.map((i) => i.id));
     else {
-      const value = roughIngredientSchema.parse({ ...ingredient, id });
+      if (!isIngredientName(ingredient.name))
+        throw Error('请每次选择一种具体食材，不填写组合、品牌调料、厨具或说明文字');
+      const choice = ingredient.ingredientId
+        ? selectableIngredientMap[canonicalIngredientId(ingredient.ingredientId)]
+        : resolveIngredientName(ingredient.name);
+      if (ingredient.ingredientId && !choice)
+        throw Error('这个旧食材选项未通过审校，请从食材列表重新选择');
+      const value = roughIngredientSchema.parse(
+        choice ? { name: choice.name, ingredientId: choice.id, id } : { ...ingredient, id },
+      );
       await database.roughIngredients.put(value);
       await recordIngredientSelection(value, database);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingredients, ingredientMap } from '../../src/data/catalog';
+import { ingredients, ingredientMap, selectableIngredients } from '../../src/data/catalog';
 import { ingredientGroup, rankedIngredientGroups } from '../../src/domain/ingredient-groups';
 import { isIngredientName } from '../../src/data/ingredient-names';
 import { searchIngredients } from '../../src/data/catalog';
@@ -8,7 +8,7 @@ describe('食材分类与个人常用排序', () => {
   it('可见食材只属于一个大类，隐藏调味配料与非食物，海鲜菇不归水产', () => {
     const groups = rankedIngredientGroups({});
     const ids = groups.flatMap((g) => g.items.map((i) => i.id));
-    const visible = ingredients.filter(
+    const visible = selectableIngredients.filter(
       (i) => isIngredientName(i.name) && ingredientGroup(i) !== 'seasoning',
     );
     expect(ids).toHaveLength(visible.length);

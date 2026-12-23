@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Clock3, Flame, SlidersHorizontal, Users } from 'lucide-react';
-import { ingredients } from '../data/catalog';
+import { selectableIngredients, ingredientMap } from '../data/catalog';
 import { resourceNames } from '../domain/engine';
 import type { Conditions, Resource } from '../domain/types';
 import { MealSizeControl } from './MealSizeControl';
@@ -227,7 +227,7 @@ export function ConditionsForm({
               }}
             >
               <option value="">选择不想吃的食材</option>
-              {ingredients
+              {selectableIngredients
                 .filter((i) => !value.excluded.includes(i.id))
                 .map((i) => (
                   <option key={i.id} value={i.id}>
@@ -239,7 +239,7 @@ export function ConditionsForm({
           <div className="chips small-chips">
             {value.excluded.map((id) => (
               <button key={id} onClick={() => toggle('excluded', id)}>
-                {ingredients.find((i) => i.id === id)?.name || id} ×
+                {ingredientMap[id]?.name || id} ×
               </button>
             ))}
           </div>
@@ -255,7 +255,7 @@ export function ConditionsForm({
             <fieldset>
               <legend>常备调料 · 默认有，数量待确认</legend>
               <div className="check-grid">
-                {ingredients
+                {selectableIngredients
                   .filter((i) => i.category === '调味品')
                   .map((i) => (
                     <label key={i.id}>

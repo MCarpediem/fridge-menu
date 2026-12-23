@@ -1,7 +1,8 @@
 import type { Category, Ingredient, Recipe, Role, Resource } from '../domain/types';
 import sourceRecipeData from './source-recipes.json';
 import { isIngredientName } from './ingredient-names';
-export const catalogVersion = 'demo-2026.12.22.6';
+import { reviewedChoices, standardChoiceAliases } from './ingredient-choices';
+export const catalogVersion = 'demo-2026.12.22.7';
 export const nutritionSources = [
   {
     id: 'demo-estimates',
@@ -255,7 +256,7 @@ const recipeOnlyNames = [
     ),
   ),
 ].filter((name) => name.length > 0 && name.length <= 80 && !knownNames.has(name));
-export const ingredients: Ingredient[] = [
+const legacyIngredients: Ingredient[] = [
   ...standardIngredients,
   ...recipeOnlyNames.map((name) => ({
     id: `source:${name}`,
@@ -271,7 +272,64 @@ export const ingredients: Ingredient[] = [
     catalogOrigin: 'recipe' as const,
   })),
 ];
+const legacyMap = new Map(legacyIngredients.map((i) => [i.id, i]));
+const approvedSourceChoices: Ingredient[] = reviewedChoices.map((entry) => ({
+  ...(legacyMap.get(entry.id) || {
+    id: entry.id,
+    kcalPer100g: null,
+    nutritionSourceId: null,
+    state: 'unknown' as const,
+    unitConversions: [],
+    allergenTags: [],
+    containsIngredientIds: [],
+    catalogOrigin: 'recipe' as const,
+  }),
+  name: entry.name,
+  category: entry.category,
+  aliases: entry.aliases,
+}));
+// The registry keeps old IDs for stored inventory and recipe snapshots. The
+// picker uses only this reviewed list, never arbitrary source ingredient prose.
+export const selectableIngredients: Ingredient[] = [
+  ...baseIngredients.map((i) => ({
+    ...i,
+    aliases: [...new Set([...i.aliases, ...(standardChoiceAliases[i.id] || [])])],
+  })),
+  ...approvedSourceChoices,
+];
+const approvedById = new Map(approvedSourceChoices.map((i) => [i.id, i]));
+export const ingredients: Ingredient[] = [
+  ...legacyIngredients.map((i) => approvedById.get(i.id) || i),
+  ...approvedSourceChoices.filter((i) => !legacyMap.has(i.id)),
+];
 export const ingredientMap = Object.fromEntries(ingredients.map((i) => [i.id, i]));
+const normalizeName = (name: string) => name.replace(/\s/g, '').toLowerCase();
+const exactChoices = new Map<string, Ingredient[]>();
+const aliasChoices = new Map<string, Ingredient[]>();
+for (const choice of selectableIngredients) {
+  const key = normalizeName(choice.name);
+  exactChoices.set(key, [...(exactChoices.get(key) || []), choice]);
+  for (const name of choice.aliases) {
+    const alias = normalizeName(name),
+      current = aliasChoices.get(alias) || [];
+    if (!current.some((i) => i.id === choice.id)) aliasChoices.set(alias, [...current, choice]);
+  }
+}
+const canonicalIds = new Map<string, string>();
+for (const choice of selectableIngredients) {
+  canonicalIds.set(choice.id, choice.id);
+  for (const name of [choice.name, ...choice.aliases]) {
+    const legacyId = `source:${name}`;
+    const candidates = selectableIngredients.filter((i) => [i.name, ...i.aliases].includes(name));
+    if (candidates.length === 1) canonicalIds.set(legacyId, choice.id);
+  }
+}
+export function canonicalIngredientId(id: string) {
+  return canonicalIds.get(id) || id;
+}
+export const selectableIngredientMap = Object.fromEntries(
+  selectableIngredients.map((i) => [i.id, i]),
+);
 export const mushroomIngredients = [
   'mushroom',
   'button',
@@ -285,13 +343,8 @@ export const mushroomIngredients = [
   'dried-shiitake',
 ].map((id) => ingredientMap[id]);
 export function findIngredientsByName(name: string) {
-  const clean = name.replace(/\s/g, '').toLowerCase();
-  const exact = ingredients.filter((i) => i.name.replace(/\s/g, '').toLowerCase() === clean);
-  return exact.length
-    ? exact
-    : ingredients.filter((i) =>
-        i.aliases.some((a) => a.replace(/\s/g, '').toLowerCase() === clean),
-      );
+  const clean = normalizeName(name);
+  return exactChoices.get(clean) || aliasChoices.get(clean) || [];
 }
 export function resolveIngredientName(name: string) {
   const matches = findIngredientsByName(name);
@@ -865,7 +918,7 @@ export const recipes: Recipe[] = specs.map(([id, name, role, items, minutes, met
 export const recipeMap = Object.fromEntries(recipes.map((r) => [r.id, r]));
 export function searchIngredients(query: string) {
   const q = query.replace(/\s/g, '').toLowerCase();
-  return ingredients.filter(
+  return selectableIngredients.filter(
     (i) =>
       isIngredientName(i.name) &&
       [i.name, ...i.aliases].some((n) => n.replace(/\s/g, '').toLowerCase().includes(q)),

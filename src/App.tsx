@@ -35,7 +35,7 @@ import {
   categories,
   catalogVersion,
   ingredientMap,
-  ingredients,
+  selectableIngredients,
   recipes,
   recipeMap,
   searchIngredients,
@@ -419,7 +419,7 @@ function Shell() {
               菜谱，可查具体配料、操作步骤和固定版本原文。不是模型现场生成。
             </p>
             <p className="notice">
-              本版本为开发演示，内置 {recipes.length} 道待审核菜谱、{ingredients.length}{' '}
+              本版本为开发演示，内置 {recipes.length} 道待审核菜谱、{selectableIngredients.length}{' '}
               项食材。能量与用时为未核验估值，不作为营养处方或正式可信数据。
             </p>
             <p>
@@ -1517,8 +1517,8 @@ function SettingsPage(s: State) {
             </h2>
             <p>拾味 0.4.0 · {catalogVersion}</p>
             <p>
-              {sourceRecipes.length} 道有出处菜谱 · {ingredients.length} 项食材 · {recipes.length}{' '}
-              道精细开发配方
+              {sourceRecipes.length} 道有出处菜谱 · {selectableIngredients.length} 项食材 ·{' '}
+              {recipes.length} 道精细开发配方
             </p>
             <p className="notice">
               粗略菜谱保留 HowToCook

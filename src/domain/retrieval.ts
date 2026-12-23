@@ -1,6 +1,6 @@
 import imported from '../data/source-recipes.json';
 import { sourceRecipeSchema } from '../data/source-schema';
-import { ingredientMap, resolveIngredientName } from '../data/catalog';
+import { ingredientMap, resolveIngredientName, canonicalIngredientId } from '../data/catalog';
 import type { RoughIngredient, SourceIngredient, SourceRecipe } from './source-types';
 export const sourceRecipes: SourceRecipe[] = sourceRecipeSchema
   .array()
@@ -9,13 +9,15 @@ export const sourceRecipes: SourceRecipe[] = sourceRecipeSchema
     ...recipe,
     ingredients: recipe.ingredients.map((i) => ({
       ...i,
-      ingredientId: i.ingredientId ?? resolveIngredientName(i.name)?.id ?? null,
+      ingredientId:
+        resolveIngredientName(i.name)?.id ??
+        (i.ingredientId ? canonicalIngredientId(i.ingredientId) : null),
     })),
   }));
 export const sourceRecipeMap = Object.fromEntries(sourceRecipes.map((r) => [r.id, r]));
 export function ingredientKey(i: Pick<SourceIngredient, 'ingredientId' | 'name'>) {
   return (
-    i.ingredientId ||
+    (i.ingredientId ? canonicalIngredientId(i.ingredientId) : null) ||
     resolveIngredientName(i.name)?.id ||
     `name:${i.name.replace(/\s/g, '').toLowerCase()}`
   );
