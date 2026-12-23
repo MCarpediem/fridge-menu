@@ -127,13 +127,10 @@ export async function signIn(username: string, password: string, register: boole
     const result = await request<{
       user: AccountUser;
       state: AccountEnvelope;
-      confirmationRequired?: boolean;
     }>(register ? 'auth/register' : 'auth/login', 'POST', { username, password });
-    if (result.confirmationRequired) return { confirmationRequired: true };
     const next = ++generation;
     await apply(result.state, next);
     update({ user: result.user, loading: false, error: '' });
-    return { confirmationRequired: false };
   });
 }
 export async function signOut() {

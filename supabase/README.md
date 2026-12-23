@@ -18,7 +18,15 @@
 
 运行成功一般显示 `Success. No rows returned`。
 
-## 2. 邮箱回跳地址
+## 2. 关闭注册邮箱确认
+
+在 [Authentication → Sign In / Providers](https://supabase.com/dashboard/project/evzmvldmpaiqrwiwigor/auth/providers) 的 Email 设置中关闭 **Confirm email** 并保存，保留 Email 登录与新用户注册。拾味采用邮箱与密码注册后直接登录，不需要收取验证邮件。该配置属于整个 Supabase 项目，同项目的杯记新注册也会免邮箱确认。
+
+只改前端无法关闭服务端邮箱确认。配置仍开启时，网页会明确提示账号服务尚未配置完成，不会假称已经登录或已收到邮件。可通过公开 `/auth/v1/settings` 的 `mailer_autoconfirm: true` 确认设置生效。
+
+旧流程创建的未确认账号可能仍需激活。关闭确认后，可切换到注册，用原邮箱和密码再次提交，走服务端的自动确认流程；若仍失败，由管理员仅针对需要恢复的账号设置邮箱已确认，保留原用户 ID 与关联数据，不删除账号或批量确认整个共享项目的用户。
+
+## 3. 邮箱回跳地址
 
 在 Supabase → Authentication → URL Configuration 的 **Redirect URLs** 添加：
 
@@ -27,9 +35,9 @@ https://mcarpediem.github.io/fridge-menu/
 http://127.0.0.1:5173/fridge-menu/
 ```
 
-这是与杯记共用的项目：**保留杯记原来的 Site URL 和已有回跳地址，不要覆盖或删除。** 拾味注册时会显式传入自己的回跳地址。若开启邮箱确认，用户需点击收到的确认邮件，再回来登录。
+这是与杯记共用的项目：**保留杯记原来的 Site URL 和已有回跳地址，不要覆盖或删除。** 拾味保留显式回跳地址配置，但注册流程不再依赖验证邮件。
 
-## 3. GitHub 配置
+## 4. GitHub 配置
 
 仓库：`MCarpediem/fridge-menu`。
 
@@ -44,7 +52,7 @@ http://127.0.0.1:5173/fridge-menu/
 
 已发布网址：`https://mcarpediem.github.io/fridge-menu/`。首次 Actions 部署成功，公开页面已返回 HTTP 200。
 
-## 4. 本地开发
+## 5. 本地开发
 
 复制 `.env.example` 为 `.env.local`，填写同样的 Supabase 公共参数后运行：
 
@@ -55,8 +63,8 @@ npm run dev
 
 不用启动 `server/index.ts`。如要验证可选的原 Node.js 后端，运行 `npm run dev:local`。
 
-## 5. 数据与验证边界
+## 6. 数据与验证边界
 
 食材等业务数据保存在 Supabase，网页仅保留内存副本，不回退到本机库存。登录 session 由 Supabase SDK 管理；浏览器存储不可用时只影响登录记忆，不会把业务数据切换成本地保存。
 
-脚本已在 PostgreSQL 兼容引擎中验证 RLS、匿名拒绝、版本冲突和幂等；浏览器模拟云端接口验证登录、保存、刷新及邮箱确认。用户已在真实项目执行 SQL 并添加回跳地址；线上认证服务返回 200、匿名读取拾味表被拒绝（401）。不代替用户真实邮箱验证和两个实际设备登录后的使用验收。
+脚本已在 PostgreSQL 兼容引擎中验证 RLS、匿名拒绝、版本冲突和幂等；浏览器模拟云端接口验证登录、保存、刷新、注册后直接进入及配置异常反馈。用户已在真实项目执行 SQL 并添加回跳地址；线上认证服务返回 200、匿名读取拾味表被拒绝（401）。真实注册和两个实际设备登录后的使用仍需实际账号验收。

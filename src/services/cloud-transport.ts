@@ -7,8 +7,10 @@ function authError(error: { message: string; status?: number; code?: string }): 
     error.code === 'invalid_credentials'
       ? '邮箱或密码不正确'
       : error.code === 'email_not_confirmed'
-        ? '请先点击邮件中的链接验证邮箱，再登录'
-        : error.message;
+        ? '这个账号在旧注册流程中尚未激活。请切换到注册，使用原邮箱和密码再次提交。'
+        : error.code === 'user_already_exists'
+          ? '这个邮箱已经注册，请切换到登录。'
+          : error.message;
   throw new CloudAccountError(message, error.status || 400);
 }
 async function user() {
@@ -36,7 +38,13 @@ export async function cloudRequest(path: string, data?: unknown): Promise<unknow
           })
         : await client.auth.signInWithPassword({ email: input.username, password: input.password });
     if (result.error) authError(result.error);
-    if (!result.data.session) return { confirmationRequired: true };
+    if (!result.data.session)
+      throw new CloudAccountError(
+        path === 'auth/register'
+          ? '注册尚未完成：账号服务未开启注册后直接登录，请联系管理员处理。'
+          : '登录尚未完成，请稍后重试。',
+        400,
+      );
     current = await readCloudState(result.data.session.user.id, client);
     return { user: cloudUser(result.data.session.user), state: current };
   }

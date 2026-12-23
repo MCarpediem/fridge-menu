@@ -15,6 +15,6 @@ const env=Object.fromEntries((await readFile('.env.local','utf8')).split(/\r?\n/
 const settings=await fetch(env.VITE_SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:env.VITE_SUPABASE_PUBLISHABLE_KEY}});
 const data=await settings.json();
 const protectedTable=await fetch(env.VITE_SUPABASE_URL+'/rest/v1/shiwei_snapshots?select=user_id&limit=0',{headers:{apikey:env.VITE_SUPABASE_PUBLISHABLE_KEY}});
-console.log(JSON.stringify({url,http:response.status(),emailLoginVisible:true,refresh:true,overflow,errors,missing,localCalls,supabaseAuth:settings.status,emailEnabled:data.external?.email,anonymousRead:protectedTable.status},null,2));
+console.log(JSON.stringify({url,http:response.status(),emailLoginVisible:true,refresh:true,overflow,errors,missing,localCalls,supabaseAuth:settings.status,emailEnabled:data.external?.email,emailAutoconfirm:data.mailer_autoconfirm,anonymousRead:protectedTable.status},null,2));
 await browser.close();
-if(errors.length||missing.length||localCalls.length||overflow||settings.status!==200||protectedTable.status!==401)process.exit(1);
+if(errors.length||missing.length||localCalls.length||overflow||settings.status!==200||data.mailer_autoconfirm!==true||protectedTable.status!==401)process.exit(1);

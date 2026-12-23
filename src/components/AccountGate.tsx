@@ -28,8 +28,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     [password, setPassword] = useState(''),
     [confirm, setConfirm] = useState(''),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState('');
+    [error, setError] = useState('');
   useEffect(() => {
     void startAccount();
   }, []);
@@ -62,11 +61,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
     }
     setBusy(true);
     try {
-      const result = await signIn(username.trim(), password, register);
-      if (result.confirmationRequired) {
-        setNotice('注册邮件已发送。请先点击邮件中的验证链接，再回来登录。');
-        setRegister(false);
-      }
+      await signIn(username.trim(), password, register);
       setPassword('');
       setConfirm('');
     } catch (e) {
@@ -192,11 +187,6 @@ export function AccountGate({ children }: { children: ReactNode }) {
               />
             </label>
           )}
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
           {(error || account.error) && (
             <p className="error-message" role="alert">
               {error || account.error}
@@ -221,9 +211,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
         </form>
         <p className="field-note">
           食材和记录保存在{cloudAccountMode ? ' Supabase 云端' : '账号服务'}，不再依赖本机数据库。
-          {cloudAccountMode
-            ? '注册后可能需要验证邮箱，请查看收件箱。'
-            : '请妥善保存密码；当前尚未提供邮箱找回。'}
+          请妥善保存密码。
         </p>
       </section>
     </main>
