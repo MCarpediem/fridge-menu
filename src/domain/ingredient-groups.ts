@@ -1,6 +1,7 @@
 import { ingredients, mushroomIngredients } from '../data/catalog';
 import { ingredientKey } from './retrieval';
 import type { Ingredient } from './types';
+import { isIngredientName } from '../data/ingredient-names';
 
 export const ingredientGroups = [
   {
@@ -20,11 +21,6 @@ export const ingredientGroups = [
     id: 'staple',
     name: '主食',
     defaults: ['cooked-rice', 'noodles', 'rice', 'vermicelli', 'bread'],
-  },
-  {
-    id: 'seasoning',
-    name: '调味配料',
-    defaults: ['garlic', 'ginger', 'scallion', 'oil', 'salt', 'soy'],
   },
   { id: 'other', name: '其他食材', defaults: [] },
 ];
@@ -51,7 +47,7 @@ export function rankedIngredientGroups(usage: Record<string, number>) {
   return ingredientGroups.map((group) => ({
     ...group,
     items: ingredients
-      .filter((i) => ingredientGroup(i) === group.id)
+      .filter((i) => isIngredientName(i.name) && ingredientGroup(i) === group.id)
       .sort((a, b) => {
         const habit =
           (usage[ingredientKey({ ingredientId: b.id, name: b.name })] || 0) -

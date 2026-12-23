@@ -5,7 +5,17 @@ test('每个大类只显示一行，更多可选完整食材，个人常用排�
   context,
 }) => {
   await page.goto('./');
-  await expect(page.locator('.ingredient-category')).toHaveCount(8);
+  await expect(page.locator('.ingredient-category')).toHaveCount(7);
+  await expect(page.getByRole('button', { name: '更多调味配料', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '更多其他食材', exact: true }).click();
+  const otherFoods = page.getByRole('dialog');
+  await expect(otherFoods.getByRole('button', { name: '核桃', exact: true })).toBeVisible();
+  for (const name of ['厨房纸', '100°C 沸水锅（直径≥ 15cm）', '保鲜膜', '烤盘', '工具'])
+    await expect(otherFoods.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await otherFoods.getByRole('button', { name: '选好了', exact: true }).click();
+  await page.getByLabel('搜索粗略食材').fill('厨房纸');
+  await expect(page.locator('.rough-ingredient-options button')).toHaveCount(0);
+  await page.getByLabel('搜索粗略食材').fill('');
   for (const width of [1280, 360, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect

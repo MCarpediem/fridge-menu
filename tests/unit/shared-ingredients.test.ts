@@ -8,6 +8,7 @@ import {
 } from '../../src/data/catalog';
 import { sourceRecipes, ingredientKey, retrieveRecipes } from '../../src/domain/retrieval';
 import { matchInventory, energy } from '../../src/domain/engine';
+import { isIngredientName } from '../../src/data/ingredient-names';
 describe('粗略与精细共享食材目录', () => {
   it('原来已映射的菜谱名称继续指向同一食材，不产生断开的重复项', () => {
     expect(resolveIngredientName('猪肉')?.id).toBe('pork');
@@ -25,7 +26,7 @@ describe('粗略与精细共享食材目录', () => {
   it('所有可录入长度的菜谱食材名称都可以从共同目录找到，泛称仍需选具体品种', () => {
     for (const recipe of sourceRecipes)
       for (const item of recipe.ingredients.filter(
-        (i) => i.kind === 'food' && i.name.length <= 80,
+        (i) => i.kind === 'food' && i.name.length <= 80 && isIngredientName(i.name),
       )) {
         expect(
           searchIngredients(item.name).length,

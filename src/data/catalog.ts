@@ -1,5 +1,6 @@
 import type { Category, Ingredient, Recipe, Role, Resource } from '../domain/types';
 import sourceRecipeData from './source-recipes.json';
+import { isIngredientName } from './ingredient-names';
 export const catalogVersion = 'demo-2026.12.22.6';
 export const nutritionSources = [
   {
@@ -864,7 +865,9 @@ export const recipes: Recipe[] = specs.map(([id, name, role, items, minutes, met
 export const recipeMap = Object.fromEntries(recipes.map((r) => [r.id, r]));
 export function searchIngredients(query: string) {
   const q = query.replace(/\s/g, '').toLowerCase();
-  return ingredients.filter((i) =>
-    [i.name, ...i.aliases].some((n) => n.replace(/\s/g, '').toLowerCase().includes(q)),
+  return ingredients.filter(
+    (i) =>
+      isIngredientName(i.name) &&
+      [i.name, ...i.aliases].some((n) => n.replace(/\s/g, '').toLowerCase().includes(q)),
   );
 }
