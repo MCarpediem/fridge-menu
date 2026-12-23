@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import {
   selectableIngredients,
@@ -9,6 +9,9 @@ import {
 import { saveLot } from '../services/storage';
 import type { Lot } from '../domain/types';
 import { Modal } from './Modal';
+import { IngredientPicker } from './IngredientPicker';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { readIngredientUsage } from '../services/ingredient-usage';
 export function LotEditor({
   lot,
   onClose,
@@ -30,6 +33,15 @@ export function LotEditor({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   const ingredient = ingredientMap[selected];
+  const amountInput = useRef<HTMLInputElement>(null);
+  const usage = useLiveQuery(() => readIngredientUsage(), []) || {};
+  function chooseIngredient(name: string, id: string) {
+    setSelected(id);
+    setName(name);
+    setUnit('克');
+    setError('');
+    requestAnimationFrame(() => amountInput.current?.focus());
+  }
   const conversion = ingredient?.unitConversions.find((u) => u.unit === unit);
   const actual =
     amount === '' ? null : Math.round(Number(amount) * (conversion?.grams || 1) * 10) / 10;
@@ -62,8 +74,8 @@ export function LotEditor({
     }
   }
   return (
-    <Modal title={lot ? '编辑食材批次' : '给冰箱添点食材'} onClose={onClose}>
-      <form onSubmit={submit} className="stack">
+    <Modal title={lot ? '编辑食材批次' : '给冰箱添点食材'} onClose={onClose} wide>
+      <form onSubmit={submit} className="stack lot-editor">
         <label>
           食材名称
           <span className="input-icon">
@@ -83,20 +95,21 @@ export function LotEditor({
             />
           </span>
         </label>
-        {!selected && (
+        {!selected && !name.trim() && (
+          <IngredientPicker
+            selected={[]}
+            usage={usage}
+            disabled={busy}
+            onToggle={chooseIngredient}
+            selectionMode="single"
+          />
+        )}
+        {!selected && name.trim() && (
           <div className="ingredient-suggestions">
             {searchIngredients(name)
               .slice(0, 30)
               .map((i) => (
-                <button
-                  type="button"
-                  key={i.id}
-                  onClick={() => {
-                    setSelected(i.id);
-                    setName(i.name);
-                    setUnit('克');
-                  }}
-                >
+                <button type="button" key={i.id} onClick={() => chooseIngredient(i.name, i.id)}>
                   {i.name}
                   <small>
                     {i.catalogOrigin === 'recipe'
@@ -109,10 +122,22 @@ export function LotEditor({
               ))}
           </div>
         )}
-        {!selected && !name && (
-          <button type="button" className="text-button" onClick={() => setName('蘑菇')}>
-            挑选菌菇：香菇、平菇、杏鲍菇等
-          </button>
+        {selected && (
+          <div className="lot-selected-ingredient">
+            <span>已选：{ingredient?.name || name}</span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setSelected('');
+                setName('');
+                setUnit('克');
+                setError('');
+              }}
+            >
+              重新选择
+            </button>
+          </div>
         )}
         {!selected && findIngredientsByName(name).length > 1 && (
           <p className="notice">“{name}”有不同种类，请点选具体食材。不同品种和干鲜状态分别记录。</p>
@@ -131,6 +156,7 @@ export function LotEditor({
             数量（可留空）
             <input
               aria-label="数量"
+              ref={amountInput}
               type="number"
               min="0"
               max="1000000"

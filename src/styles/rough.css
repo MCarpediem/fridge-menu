@@ -1144,6 +1144,24 @@
   background: #eff5ec;
   font-size: 14px;
 }
+.lot-editor .ingredient-category-list {
+  margin: 0;
+}
+.lot-selected-ingredient {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #f2f6ed;
+  border-radius: 9px;
+  color: #426040;
+  font-size: 14px;
+}
+.lot-selected-ingredient .text-button {
+  font-size: 13px;
+  flex-shrink: 0;
+}
 @media (max-width: 420px) {
   .fridge-heading-actions {
     gap: 8px;

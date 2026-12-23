@@ -31,6 +31,7 @@ export function Modal({
       className={`modal ${wide ? 'modal-wide' : ''}`}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
       onPointerDown={(e) => {
@@ -43,7 +44,7 @@ export function Modal({
     >
       <div className="modal-head">
         <h2 id={titleId}>{title}</h2>
-        <button className="icon-button" aria-label="关闭窗口" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="关闭窗口" onClick={onClose}>
           <X size={21} />
         </button>
       </div>

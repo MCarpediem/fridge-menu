@@ -30,8 +30,11 @@ test('精细库存录入杏鲍菇和干香菇为不同标准项并显示未知�
       .or(page.getByRole('button', { name: '再添一种食材', exact: true }))
       .click();
     const modal = page.getByRole('dialog');
-    await modal.getByRole('button', { name: '挑选菌菇：香菇、平菇、杏鲍菇等' }).click();
-    await modal.getByRole('button', { name: new RegExp('^' + name) }).click();
+    await modal.getByRole('button', { name: '更多菌菇', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: '选择菌菇', exact: true })
+      .getByRole('button', { name, exact: true })
+      .click();
     await expect(modal).toContainText('暂未收录热量数据');
     await modal.getByLabel('数量', { exact: true }).fill('200');
     await modal.getByRole('button', { name: '加入我的食材' }).click();

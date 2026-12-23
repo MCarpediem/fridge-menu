@@ -11,11 +11,13 @@ export function IngredientPicker({
   usage,
   disabled,
   onToggle,
+  selectionMode = 'multiple',
 }: {
   selected: RoughIngredient[];
   usage: Record<string, number>;
   disabled: boolean;
   onToggle: (name: string, id: string) => void;
+  selectionMode?: 'multiple' | 'single';
 }) {
   const groups = useMemo(() => rankedIngredientGroups(usage), [usage]);
   const [active, setActive] = useState<string>(),
@@ -41,7 +43,10 @@ export function IngredientPicker({
         className={checked ? 'is-selected' : ''}
         aria-pressed={checked}
         disabled={disabled}
-        onClick={() => onToggle(i.name, i.id)}
+        onClick={() => {
+          onToggle(i.name, i.id);
+          if (selectionMode === 'single') setActive(undefined);
+        }}
       >
         {checked ? <Check size={15} /> : <Plus size={15} />}
         <span>{i.name}</span>
@@ -88,6 +93,9 @@ export function IngredientPicker({
               aria-label={`搜索${group.name}`}
               placeholder="搜索名称或别名"
               value={query}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
@@ -101,9 +109,13 @@ export function IngredientPicker({
               .map(button)}
           </div>
           <div className="category-picker-footer">
-            <span>已选 {selected.length} 种</span>
-            <button className="primary" onClick={() => setActive(undefined)}>
-              选好了
+            <span>
+              {selectionMode === 'single'
+                ? '选择一种食材，再填写分量'
+                : `已选 ${selected.length} 种`}
+            </span>
+            <button type="button" className="primary" onClick={() => setActive(undefined)}>
+              {selectionMode === 'single' ? '返回分类' : '选好了'}
             </button>
           </div>
         </Modal>
