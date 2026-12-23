@@ -12,6 +12,7 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
+    backdropPointer = useRef(false),
     returnFocus = useRef(document.activeElement as HTMLElement);
   const titleId = useId();
   useEffect(() => {
@@ -32,8 +33,12 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        backdropPointer.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (backdropPointer.current && e.target === e.currentTarget) onClose();
+        backdropPointer.current = false;
       }}
     >
       <div className="modal-head">

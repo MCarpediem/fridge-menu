@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check, Heart, Plus, Search, Sprout, X } from 'lucide-react';
-import {
-  ingredients,
-  searchIngredients,
-  findIngredientsByName,
-  mushroomIngredients,
-} from '../data/catalog';
+import { searchIngredients, findIngredientsByName } from '../data/catalog';
 import { ingredientKey, retrieveRecipes, sourceRecipes } from '../domain/retrieval';
 import type { RoughIngredient, RoughMenu } from '../domain/source-types';
 import type { Favorite, Lot, Conditions } from '../domain/types';
@@ -25,6 +20,9 @@ import { useAccount } from '../components/AccountGate';
 import { settleAccountWrites } from '../services/account-api';
 import { MealSizeControl } from '../components/MealSizeControl';
 import { requiredDishCount } from '../domain/meal-size';
+import { IngredientPicker } from '../components/IngredientPicker';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { readIngredientUsage } from '../services/ingredient-usage';
 type Action = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 export function RoughHome({
   selected,
@@ -124,38 +122,12 @@ export function RoughHome({
           : '现有菜谱暂时无法把这些食材搭成一餐，请再选几样食材或去菜谱库查看单菜。',
     );
   }
-  const common = [
-    'egg',
-    'tomato',
-    'potato',
-    'chicken',
-    'tofu',
-    'broccoli',
-    'cooked-rice',
-    'noodles',
-    'pork',
-    'beef',
-    'shrimp',
-    'cucumber',
-    'carrot',
-    'pepper',
-    'onion',
-    'cabbage',
-    'spinach',
-    'lettuce',
-    'garlic',
-    'scallion',
-    'eggplant',
-    'zucchini',
-    'pumpkin',
-  ];
+  const usage = useLiveQuery(() => readIngredientUsage(), []) || {};
   const standardChoices = searchIngredients(query).map((i) => ({
     name: i.name,
     ingredientId: i.id,
   }));
-  const choices = query
-    ? standardChoices.slice(0, 30)
-    : common.map((id) => ({ name: ingredients.find((i) => i.id === id)!.name, ingredientId: id }));
+  const choices = standardChoices.slice(0, 30);
   function toggle(name: string, ingredientId: string | null) {
     action(() => toggleRoughIngredient({ name, ingredientId }));
   }
@@ -197,43 +169,31 @@ export function RoughHome({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <div className="rough-ingredient-options">
-            {choices.map((i) => {
-              const key = ingredientKey(i),
-                checked = selected.some((s) => ingredientKey(s) === key);
-              return (
-                <button
-                  key={key}
-                  className={checked ? 'is-selected' : ''}
-                  aria-pressed={checked}
-                  onClick={() => toggle(i.name, i.ingredientId)}
-                  disabled={!!storageError}
-                >
-                  {checked ? <Check size={15} /> : <Plus size={15} />} {i.name}
-                </button>
-              );
-            })}
-          </div>
-          {!query && (
-            <fieldset className="mushroom-picker">
-              <legend>常见菌菇</legend>
-              <div className="rough-ingredient-options">
-                {mushroomIngredients.map((i) => {
-                  const checked = selected.some((s) => s.ingredientId === i.id);
-                  return (
-                    <button
-                      key={i.id}
-                      aria-pressed={checked}
-                      className={checked ? 'is-selected' : ''}
-                      onClick={() => toggle(i.name, i.id)}
-                      disabled={!!storageError}
-                    >
-                      {checked ? <Check size={15} /> : <Plus size={15} />} {i.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
+          {query ? (
+            <div className="rough-ingredient-options">
+              {choices.map((i) => {
+                const key = ingredientKey(i),
+                  checked = selected.some((s) => ingredientKey(s) === key);
+                return (
+                  <button
+                    key={key}
+                    className={checked ? 'is-selected' : ''}
+                    aria-pressed={checked}
+                    onClick={() => toggle(i.name, i.ingredientId)}
+                    disabled={!!storageError}
+                  >
+                    {checked ? <Check size={15} /> : <Plus size={15} />} {i.name}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <IngredientPicker
+              selected={selected}
+              usage={usage}
+              disabled={!!storageError || account.syncing}
+              onToggle={toggle}
+            />
           )}
           {query && !choices.length && (
             <p className="field-note">没有标准匹配，也可以在下面直接记下食材名字。</p>

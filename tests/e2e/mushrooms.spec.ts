@@ -2,18 +2,18 @@ import { test, expect } from './fixtures';
 test('粗略首页显示常见菌菇分组，选择与刷新保留，搜索蘑菇可筛选', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('./');
-  const group = page.getByRole('group', { name: '常见菌菇' });
-  await expect(group.getByRole('button')).toHaveCount(10);
+  await page.getByRole('button', { name: '更多菌菇', exact: true }).click();
+  const group = page.getByRole('dialog');
   for (const name of ['平菇', '杏鲍菇', '蟹味菇', '白玉菇', '海鲜菇'])
     await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
   await group.getByRole('button', { name: '杏鲍菇', exact: true }).click();
+  await group.getByRole('button', { name: '选好了', exact: true }).click();
   await expect(page.getByText('已选 1 种')).toBeVisible();
   await page.reload();
-  await expect(
-    page
-      .getByRole('group', { name: '常见菌菇' })
-      .getByRole('button', { name: '杏鲍菇', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '杏鲍菇', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.getByLabel('搜索粗略食材').fill('蘑菇');
   await expect(page.getByRole('button', { name: '平菇', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '干香菇', exact: true })).toBeVisible();

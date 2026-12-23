@@ -5,6 +5,7 @@ import type { RecipeMode, RoughIngredient, RoughMenu, SourceRecipe } from '../do
 import { ingredientMap } from '../data/catalog';
 import { localDate, type Lot } from '../domain/types';
 import { accountCommand, isAccountDatabase } from './account-api';
+import { recordIngredientSelection } from './ingredient-usage';
 export function roughIngredientsFromInventory(lots: Lot[], today = localDate()): RoughIngredient[] {
   return [
     ...new Map(
@@ -47,9 +48,13 @@ export async function toggleRoughIngredient(
 ) {
   if (isAccountDatabase(database)) return accountCommand('toggleRoughIngredient', { ingredient });
   const id = ingredientKey(ingredient);
-  await database.transaction('rw', database.roughIngredients, async () => {
+  await database.transaction('rw', database.roughIngredients, database.meta, async () => {
     if (await database.roughIngredients.get(id)) await database.roughIngredients.delete(id);
-    else await database.roughIngredients.put(roughIngredientSchema.parse({ ...ingredient, id }));
+    else {
+      const value = roughIngredientSchema.parse({ ...ingredient, id });
+      await database.roughIngredients.put(value);
+      await recordIngredientSelection(value, database);
+    }
   });
 }
 export async function favoriteSourceRecipe(recipe: SourceRecipe, database = db) {

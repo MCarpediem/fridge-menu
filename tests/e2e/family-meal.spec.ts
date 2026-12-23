@@ -1,9 +1,9 @@
-import { test, expect } from './fixtures';
+import { test, expect, selectRoughIngredient } from './fixtures';
 test('粗略六人四菜可整套保存和备份，不会显示两道菜', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('./');
   for (const name of ['鸡胸肉', '鸡蛋', '生菜', '青椒', '土豆', '番茄', '北豆腐', '西兰花'])
-    await page.getByRole('button', { name, exact: true }).click();
+    await selectRoughIngredient(page, name);
   await page.getByRole('button', { name: '6 人', exact: true }).click();
   await page.getByRole('button', { name: '用这些食材搭配一餐' }).click();
   await expect(page.locator('.rough-meal-card')).toHaveCount(3);

@@ -45,6 +45,7 @@ export function emptyCloudBackup(): Backup {
     inventoryOperations: [],
     roughIngredients: [],
     roughMeals: [],
+    ingredientUsage: {},
     preferredMode: 'rough',
   };
 }

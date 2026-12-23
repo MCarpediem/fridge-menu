@@ -24,7 +24,7 @@ async function addLot(page: Page, ingredientId: string, quantityGrams: number | 
   expect(response.ok()).toBeTruthy();
 }
 
-test('首页展开与整类移除：可取消，确认后删除全部批次并刷新保存', async ({ page }) => {
+test('首页直接移除全部同类批次，可撤销且刷新后保留', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 900 });
   await page.goto('./');
   await page.getByRole('button', { name: /^精细菜谱/ }).click();
@@ -37,11 +37,10 @@ test('首页展开与整类移除：可取消，确认后删除全部批次并�
   await fridge.getByRole('button', { name: '展开其余 5 种' }).click();
   await expect(fridge.getByRole('button', { name: '移除大蒜', exact: true })).toBeVisible();
   await fridge.getByRole('button', { name: '移除鸡蛋', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('全部 2 个批次');
-  await page.getByRole('button', { name: '保留', exact: true }).click();
+  await expect(fridge.getByRole('button', { name: '移除鸡蛋', exact: true })).toHaveCount(0);
+  await fridge.getByRole('button', { name: '撤销', exact: true }).click();
   await expect(fridge.getByRole('button', { name: '移除鸡蛋', exact: true })).toBeVisible();
   await fridge.getByRole('button', { name: '移除鸡蛋', exact: true }).click();
-  await page.getByRole('button', { name: '确认移除', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(fridge.getByRole('button', { name: '移除鸡蛋', exact: true })).toHaveCount(0);
   await expect(page.getByText('条件或库存已修改，请重新推荐。')).toBeVisible();

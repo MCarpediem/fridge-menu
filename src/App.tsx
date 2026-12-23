@@ -57,6 +57,8 @@ import {
   createPlan,
   deleteLot,
   deleteIngredientLots,
+  resetInventory,
+  restoreRemovedInventory,
   removeFavorite,
   exportBackup,
   favorite,
@@ -449,8 +451,8 @@ function FineHome(s: State & { onAdd: () => void }) {
   const account = useAccount();
   const { conditions: c, lots, epoch } = s;
   const [showAllIngredients, setShowAllIngredients] = useState(false),
-    [removing, setRemoving] = useState<Lot[]>(),
-    [removingBusy, setRemovingBusy] = useState(false);
+    [inventoryBusy, setInventoryBusy] = useState(false),
+    [removed, setRemoved] = useState<{ lots: Lot[]; epoch: number; label: string }>();
   const groupedLots = new Map<string, Lot[]>();
   for (const lot of lots) {
     const key =
@@ -526,6 +528,35 @@ function FineHome(s: State & { onAdd: () => void }) {
         setBusy(false);
       }
     }, 30);
+  }
+  async function removeInventory(group?: Lot[]) {
+    if (inventoryBusy) return;
+    setInventoryBusy(true);
+    try {
+      await s.action(async () => {
+        const snapshot = group
+          ? await deleteIngredientLots(
+              group[0].ingredientId,
+              group[0].customName,
+              group.map(({ id, revision }) => ({ id, revision })),
+            )
+          : await resetInventory(lots.map(({ id, revision }) => ({ id, revision })));
+        setRemoved({
+          ...snapshot,
+          label: group
+            ? `已移除${ingredientMap[group[0].ingredientId || '']?.name || group[0].customName}`
+            : '已重置冰箱食材',
+        });
+        if (!group) {
+          setResult(undefined);
+          setSelected(undefined);
+          setSeen([]);
+          setShowAllIngredients(false);
+        }
+      });
+    } finally {
+      setInventoryBusy(false);
+    }
   }
   async function plan(m: Menu) {
     await s.action(async () => {
@@ -647,10 +678,48 @@ function FineHome(s: State & { onAdd: () => void }) {
                 <Refrigerator size={20} />
                 我的冰箱
               </h2>
-              <Link to="/inventory">
-                管理 <ChevronRight size={16} />
-              </Link>
+              <div className="fridge-heading-actions">
+                {lots.length > 0 && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={inventoryBusy || account.syncing || !!s.storageError}
+                    onClick={() => void removeInventory()}
+                  >
+                    <Undo2 size={14} />
+                    重置食材
+                  </button>
+                )}
+                <Link to="/inventory">
+                  管理 <ChevronRight size={16} />
+                </Link>
+              </div>
             </div>
+            {removed && (
+              <div className="fridge-undo" role="status">
+                <span>{removed.label}</span>
+                <button
+                  className="text-button"
+                  disabled={inventoryBusy || account.syncing || removed.epoch !== epoch}
+                  onClick={async () => {
+                    setInventoryBusy(true);
+                    try {
+                      if (
+                        await s.action(
+                          () => restoreRemovedInventory(removed.lots, removed.epoch),
+                          '食材已恢复',
+                        )
+                      )
+                        setRemoved(undefined);
+                    } finally {
+                      setInventoryBusy(false);
+                    }
+                  }}
+                >
+                  撤销
+                </button>
+              </div>
+            )}
             {count ? (
               <>
                 <div className="inventory-count">
@@ -668,8 +737,8 @@ function FineHome(s: State & { onAdd: () => void }) {
                           type="button"
                           className="fridge-remove"
                           aria-label={`移除${name}`}
-                          disabled={account.syncing || !!s.storageError}
-                          onClick={() => setRemoving(group.map((l) => ({ ...l })))}
+                          disabled={inventoryBusy || account.syncing || !!s.storageError}
+                          onClick={() => void removeInventory(group)}
                         >
                           <X size={14} />
                         </button>
@@ -869,58 +938,6 @@ function FineHome(s: State & { onAdd: () => void }) {
           />
         )}
       </section>
-      {removing && (
-        <Modal
-          title={`移除${ingredientMap[removing[0].ingredientId || '']?.name || removing[0].customName}？`}
-          onClose={() => {
-            if (!removingBusy) setRemoving(undefined);
-          }}
-        >
-          <p>
-            将从冰箱移除这类食材的全部 {removing.length}{' '}
-            个批次。已有菜单需要重新推荐，做饭记录会保留。
-          </p>
-          <p className="field-note">
-            {removing
-              .map((l) => (l.quantityGrams === null ? '数量未知' : grams(l.quantityGrams)))
-              .join('、')}
-          </p>
-          <div className="modal-actions">
-            <button
-              className="secondary"
-              disabled={removingBusy}
-              onClick={() => setRemoving(undefined)}
-            >
-              保留
-            </button>
-            <button
-              className="danger"
-              disabled={removingBusy}
-              onClick={async () => {
-                setRemovingBusy(true);
-                try {
-                  if (
-                    await s.action(
-                      () =>
-                        deleteIngredientLots(
-                          removing[0].ingredientId,
-                          removing[0].customName,
-                          removing.map(({ id, revision }) => ({ id, revision })),
-                        ),
-                      '已从冰箱移除',
-                    )
-                  )
-                    setRemoving(undefined);
-                } finally {
-                  setRemovingBusy(false);
-                }
-              }}
-            >
-              {removingBusy ? '正在移除…' : '确认移除'}
-            </button>
-          </div>
-        </Modal>
-      )}
       {selected && (
         <Modal
           title={selected.recipes.map((r) => r.name).join(' + ')}

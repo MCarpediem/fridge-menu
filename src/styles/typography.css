@@ -1,0 +1,103 @@
+/* Use a clean Chinese UI face for reading; retain the existing large headings. */
+:root {
+  font-family:
+    'Microsoft YaHei UI',
+    'PingFang SC',
+    'Noto Sans CJK SC',
+    'Microsoft YaHei',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 400;
+}
+h1,
+h2,
+.brand,
+.inventory-count strong {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+}
+body button,
+body input,
+body select,
+body textarea {
+  font-family: inherit;
+  letter-spacing: 0;
+}
+body .field-note,
+body .legend-hint,
+body .button-note,
+body .selection-count,
+body .recommend-reason,
+body .recipe-mode-switch small,
+body .source-summary p,
+body .rough-selected p,
+body .inventory-count > span,
+body .lot-row small {
+  font-size: 13px;
+  color: #657360;
+  line-height: 1.7;
+}
+body .rough-ingredient-options > button,
+body .chips button,
+body .segments button,
+body .mode-options > button,
+body .rough-custom input,
+body .source-card-ingredients,
+body .fridge-tags > span,
+body .modal p,
+body .fine-gap-example p,
+body .settings-panel > p,
+body .stock-status {
+  font-size: 14px;
+  line-height: 1.65;
+}
+body .rough-ingredient-options > button,
+body .chips button,
+body .fridge-tags > span {
+  color: #52694c;
+}
+body .fridge-tags > span {
+  padding: 3px 8px 3px 12px;
+  gap: 6px;
+}
+body .fridge-tags .fridge-remove {
+  min-height: 36px;
+  min-width: 30px;
+  padding: 4px;
+}
+body .rough-custom label > span,
+body .conditions legend,
+body .modal label {
+  font-size: 14px;
+}
+body .eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+}
+body .search-box input {
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  body input,
+  body select,
+  body .search-box input,
+  body .rough-custom input {
+    font-size: 16px;
+  }
+  body .recipe-mode-switch small {
+    font-size: 12px;
+  }
+  body .rough-ingredient-options > button {
+    padding: 9px 8px;
+  }
+}

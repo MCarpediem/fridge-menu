@@ -10,6 +10,11 @@ import { catalogVersion, ingredientMap, recipeMap } from '../data/catalog';
 import { evaluate } from '../domain/engine';
 import { accountCommand, isAccountDatabase, accountBackup } from './account-api';
 import {
+  recordIngredientSelection,
+  readIngredientUsage,
+  writeIngredientUsage,
+} from './ingredient-usage';
+import {
   defaults,
   localDate,
   type Conditions,
@@ -26,6 +31,19 @@ export async function saveLot(value: Lot, database = db) {
     if (current && current.revision !== lot.revision)
       throw Error('食材已在其他页面修改，请重新打开核对');
     await database.inventoryLots.put({ ...lot, revision: lot.revision + 1 });
+    if (
+      lot.quantityGrams !== 0 &&
+      (!current ||
+        current.ingredientId !== lot.ingredientId ||
+        current.customName !== lot.customName)
+    )
+      await recordIngredientSelection(
+        {
+          ingredientId: lot.ingredientId,
+          name: ingredientMap[lot.ingredientId || '']?.name || lot.customName,
+        },
+        database,
+      );
     await bump(database);
   });
 }
@@ -43,8 +61,12 @@ export async function deleteIngredientLots(
   database = db,
 ) {
   if (isAccountDatabase(database))
-    return accountCommand('deleteIngredientLots', { ingredientId, customName, expected });
-  await database.transaction('rw', database.inventoryLots, database.meta, async () => {
+    return accountCommand<{ lots: Lot[]; epoch: number }>('deleteIngredientLots', {
+      ingredientId,
+      customName,
+      expected,
+    });
+  return database.transaction('rw', database.inventoryLots, database.meta, async () => {
     const lots = (await database.inventoryLots.toArray()).filter((l) =>
       ingredientId !== null
         ? l.ingredientId === ingredientId
@@ -58,6 +80,38 @@ export async function deleteIngredientLots(
     )
       throw Error('库存已变化，请重新核对后移除');
     await database.inventoryLots.bulkDelete(lots.map((l) => l.id));
+    await bump(database);
+    return { lots, epoch: await epoch(database) };
+  });
+}
+export async function resetInventory(expected: { id: string; revision: number }[], database = db) {
+  if (isAccountDatabase(database))
+    return accountCommand<{ lots: Lot[]; epoch: number }>('resetInventory', { expected });
+  return database.transaction('rw', database.inventoryLots, database.meta, async () => {
+    const lots = await database.inventoryLots.toArray();
+    if (
+      lots.length !== expected.length ||
+      new Set(expected.map((l) => l.id)).size !== expected.length ||
+      lots.some((l) => !expected.some((e) => l.id === e.id && l.revision === e.revision))
+    )
+      throw Error('库存已变化，请重新核对后重置');
+    await database.inventoryLots.clear();
+    await bump(database);
+    return { lots, epoch: await epoch(database) };
+  });
+}
+export async function restoreRemovedInventory(lots: Lot[], expectedEpoch: number, database = db) {
+  if (isAccountDatabase(database))
+    return accountCommand('restoreRemovedInventory', { lots, expectedEpoch });
+  const clean = lotSchema.array().min(1).max(20000).parse(lots);
+  return database.transaction('rw', database.inventoryLots, database.meta, async () => {
+    if (
+      (await epoch(database)) !== expectedEpoch ||
+      new Set(clean.map((l) => l.id)).size !== clean.length ||
+      (await database.inventoryLots.bulkGet(clean.map((l) => l.id))).some(Boolean)
+    )
+      throw Error('库存已再次修改，请在管理页重新添加');
+    await database.inventoryLots.bulkAdd(clean.map((l) => ({ ...l, revision: l.revision + 1 })));
     await bump(database);
   });
 }
@@ -397,6 +451,7 @@ export async function exportBackup(database = db): Promise<Backup> {
       inventoryOperations: await database.inventoryOperations.toArray(),
       roughIngredients: await database.roughIngredients.toArray(),
       roughMeals: await database.roughMeals.toArray(),
+      ingredientUsage: await readIngredientUsage(database),
       preferredMode: ((await database.meta.get('uiMode'))?.value === 1 ? 'fine' : 'rough') as
         | 'rough'
         | 'fine',
@@ -495,6 +550,12 @@ export async function replaceBackup(data: Backup, database = db) {
       await database.inventoryOperations.bulkAdd(clean.inventoryOperations);
       await database.roughIngredients.bulkAdd(clean.roughIngredients);
       await database.roughMeals.bulkAdd(clean.roughMeals);
+      // Reset preferences before restoring so removed usage keys cannot linger.
+      const usageKeys = (await database.meta.toArray())
+        .filter((row) => row.key.startsWith('ingredient-use:'))
+        .map((row) => row.key);
+      await database.meta.bulkDelete(usageKeys);
+      await writeIngredientUsage(clean.ingredientUsage, database);
       await database.meta.put({ key: 'uiMode', value: clean.preferredMode === 'fine' ? 1 : 0 });
       await bump(database);
     },

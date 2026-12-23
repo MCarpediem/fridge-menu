@@ -2,6 +2,7 @@ import Dexie, { type DexieOptions, type EntityTable } from 'dexie';
 import type { Favorite, Lot, Operation, Plan, Settings } from '../domain/types';
 import type { RoughIngredient, RoughMeal } from '../domain/source-types';
 import type { Backup } from '../services/storage';
+import { writeIngredientUsage } from '../services/ingredient-usage';
 export class FridgeDB extends Dexie {
   inventoryLots!: EntityTable<Lot, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
@@ -66,6 +67,7 @@ export async function hydrateAccountSnapshot(backup: Backup, dataEpoch: number, 
     await database.inventoryOperations.bulkAdd(backup.inventoryOperations);
     await database.roughIngredients.bulkAdd(backup.roughIngredients);
     await database.roughMeals.bulkAdd(backup.roughMeals);
+    await writeIngredientUsage(backup.ingredientUsage || {}, database);
     await database.meta.bulkPut([
       { key: 'dataEpoch', value: dataEpoch },
       { key: 'uiMode', value: backup.preferredMode === 'fine' ? 1 : 0 },

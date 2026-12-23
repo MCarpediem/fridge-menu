@@ -10,6 +10,13 @@ const empty = z.object({});
 const schemas = {
   saveLot: z.object({ value: lotSchema }),
   deleteLot: z.object({ id }),
+  resetInventory: z.object({
+    expected: z.array(z.object({ id, revision: z.number().int().nonnegative() })).max(20000),
+  }),
+  restoreRemovedInventory: z.object({
+    lots: lotSchema.array().min(1).max(20000),
+    expectedEpoch: z.number().int().nonnegative(),
+  }),
   deleteIngredientLots: z.object({
     ingredientId: id.nullable(),
     customName: z.string().max(80),
@@ -82,6 +89,12 @@ export async function executeCommand(
       return storage.saveLot((args as z.infer<typeof schemas.saveLot>).value, db);
     case 'deleteLot':
       return storage.deleteLot((args as { id: string }).id, db);
+    case 'resetInventory':
+      return storage.resetInventory((args as z.infer<typeof schemas.resetInventory>).expected, db);
+    case 'restoreRemovedInventory': {
+      const a = args as z.infer<typeof schemas.restoreRemovedInventory>;
+      return storage.restoreRemovedInventory(a.lots, a.expectedEpoch, db);
+    }
     case 'deleteIngredientLots': {
       const a = args as z.infer<typeof schemas.deleteIngredientLots>;
       return storage.deleteIngredientLots(a.ingredientId, a.customName, a.expected, db);

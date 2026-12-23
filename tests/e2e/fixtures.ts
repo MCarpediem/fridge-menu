@@ -1,4 +1,14 @@
 import { test as base, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+export async function selectRoughIngredient(page: Page, name: string) {
+  const search = page.getByLabel('搜索粗略食材');
+  await search.fill(name);
+  await page
+    .locator('.rough-ingredient-options')
+    .getByRole('button', { name, exact: true })
+    .click();
+  await search.fill('');
+}
 export const test = base.extend<{ accountReady: void }>({
   accountReady: [
     async ({ page }, use) => {

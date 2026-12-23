@@ -185,4 +185,7 @@ export const backupSchema = z.object({
   roughIngredients: z.array(roughIngredientSchema).default([]),
   roughMeals: z.array(roughMealSchema).default([]),
   preferredMode: z.enum(['rough', 'fine']).default('rough'),
+  ingredientUsage: z
+    .record(z.string().min(1).max(500), z.number().int().min(0).max(1000000))
+    .default({}),
 });
