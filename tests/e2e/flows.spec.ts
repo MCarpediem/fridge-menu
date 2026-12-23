@@ -49,7 +49,7 @@ test('首次进入没有虚构库存；添加、编辑、刷新、手机布局',
   await modal.getByPlaceholder('搜索名称或别名，如番茄、马铃薯').fill('马铃薯');
   await modal.getByRole('button', { name: /土豆/ }).click();
   await modal.getByLabel('数量', { exact: true }).fill('2');
-  await modal.getByLabel('单位', { exact: true }).selectOption('个');
+  await modal.getByRole('radio', { name: '个 按数量', exact: true }).click();
   await expect(modal.getByText(/本次数量约 360 克/)).toBeVisible();
   await modal.getByRole('button', { name: '加入我的食材' }).click();
   await expect(modal).not.toBeVisible();

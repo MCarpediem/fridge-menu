@@ -48,6 +48,38 @@ export async function saveMode(mode: RecipeMode, database = db) {
   if (isAccountDatabase(database)) return accountCommand('saveMode', { mode });
   await database.meta.put({ key: 'uiMode', value: mode === 'fine' ? 1 : 0 });
 }
+export async function resetRoughIngredients(
+  expected: RoughIngredient[],
+  database = db,
+): Promise<RoughIngredient[]> {
+  if (isAccountDatabase(database))
+    return accountCommand<RoughIngredient[]>('resetRoughIngredients', { expected });
+  return database.transaction('rw', database.roughIngredients, async () => {
+    const current = await database.roughIngredients.toArray();
+    if (
+      current.length !== expected.length ||
+      new Set(expected.map((i) => i.id)).size !== expected.length ||
+      current.some(
+        (i) =>
+          !expected.some(
+            (e) => e.id === i.id && e.name === i.name && e.ingredientId === i.ingredientId,
+          ),
+      )
+    )
+      throw Error('食材清单已变化，请核对后重新重置');
+    await database.roughIngredients.clear();
+    return current;
+  });
+}
+export async function restoreRoughIngredients(items: RoughIngredient[], database = db) {
+  if (isAccountDatabase(database)) return accountCommand('restoreRoughIngredients', { items });
+  const clean = roughIngredientSchema.array().min(1).max(20000).parse(items);
+  return database.transaction('rw', database.roughIngredients, async () => {
+    if (await database.roughIngredients.count()) throw Error('已选择新的食材，无法撤销之前的重置');
+    if (new Set(clean.map((i) => i.id)).size !== clean.length) throw Error('清单含重复记录');
+    await database.roughIngredients.bulkAdd(clean);
+  });
+}
 export async function toggleRoughIngredient(
   ingredient: Pick<RoughIngredient, 'name' | 'ingredientId'>,
   database = db,

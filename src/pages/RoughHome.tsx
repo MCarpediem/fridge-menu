@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Heart, Plus, Search, Sprout, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Heart, Plus, Search, Sprout, Undo2, X } from 'lucide-react';
 import { searchIngredients, findIngredientsByName } from '../data/catalog';
 import { ingredientKey, retrieveRecipes, sourceRecipes } from '../domain/retrieval';
 import type { RoughIngredient, RoughMenu } from '../domain/source-types';
@@ -11,6 +11,8 @@ import {
   planRoughMenu,
   toggleRoughIngredient,
   addInventoryNamesToRough,
+  resetRoughIngredients,
+  restoreRoughIngredients,
 } from '../services/rough';
 import { Modal } from '../components/Modal';
 import { SourceRecipeDetail } from '../components/SourceRecipeDetail';
@@ -53,6 +55,8 @@ export function RoughHome({
     [run, setRun] = useState(0),
     [feedback, setFeedback] = useState(''),
     [seen, setSeen] = useState<string[]>([]);
+  const [resetBusy, setResetBusy] = useState(false),
+    [removed, setRemoved] = useState<RoughIngredient[]>();
   const resultsHeading = useRef<HTMLHeadingElement>(null),
     picker = useRef<HTMLElement>(null),
     findButton = useRef<HTMLButtonElement>(null);
@@ -129,7 +133,29 @@ export function RoughHome({
   }));
   const choices = standardChoices.slice(0, 30);
   function toggle(name: string, ingredientId: string | null) {
-    action(() => toggleRoughIngredient({ name, ingredientId }));
+    action(async () => {
+      await toggleRoughIngredient({ name, ingredientId });
+      setRemoved(undefined);
+    });
+  }
+  async function resetSelection() {
+    if (resetBusy) return;
+    setResetBusy(true);
+    try {
+      await action(async () => {
+        const previous = await resetRoughIngredients(selected);
+        setRemoved(previous);
+        setQuery('');
+        setCustom('');
+        setGenerated(false);
+        setRecommendation(undefined);
+        setDetail(undefined);
+        setSeen([]);
+        setFeedback('');
+      });
+    } finally {
+      setResetBusy(false);
+    }
   }
   async function bringInventory() {
     await action(() => addInventoryNamesToRough(), '已带入食材名称，精细库存和数量保持原样');
@@ -158,8 +184,39 @@ export function RoughHome({
               <p className="eyebrow">01 / 食材清单</p>
               <h2>{inventory ? '我的食材清单' : '今天手边有什么？'}</h2>
             </div>
-            <span className="selection-count">已选 {selected.length} 种</span>
+            <div className="rough-selection-actions">
+              <span className="selection-count">已选 {selected.length} 种</span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={!selected.length || resetBusy || account.syncing || !!storageError}
+                onClick={() => void resetSelection()}
+              >
+                <Undo2 size={14} />
+                重置食材
+              </button>
+            </div>
           </div>
+          {removed?.length && !selected.length ? (
+            <div className="fridge-undo" role="status">
+              <span>已重置食材清单</span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={resetBusy || account.syncing || !!storageError}
+                onClick={async () => {
+                  setResetBusy(true);
+                  try {
+                    if (await action(() => restoreRoughIngredients(removed))) setRemoved(undefined);
+                  } finally {
+                    setResetBusy(false);
+                  }
+                }}
+              >
+                撤销
+              </button>
+            </div>
+          ) : null}
           <label className="search-box">
             <Search size={18} />
             <input

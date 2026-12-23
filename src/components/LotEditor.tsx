@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Minus, Plus, Search } from 'lucide-react';
 import {
   selectableIngredients,
   ingredientMap,
@@ -43,6 +43,15 @@ export function LotEditor({
     requestAnimationFrame(() => amountInput.current?.focus());
   }
   const conversion = ingredient?.unitConversions.find((u) => u.unit === unit);
+  const amountStep = unit === '个' ? 0.5 : 0.1;
+  const unitChoices = ['克', ...(ingredient?.unitConversions.map((u) => u.unit) || [])];
+  function stepAmount(direction: number) {
+    const input = amountInput.current;
+    if (!input) return;
+    if (direction > 0) input.stepUp();
+    else input.stepDown();
+    setAmount(input.value);
+  }
   const actual =
     amount === '' ? null : Math.round(Number(amount) * (conversion?.grams || 1) * 10) / 10;
   async function submit(e: React.FormEvent) {
@@ -151,30 +160,71 @@ export function LotEditor({
               将保存为自定义食材。尚未映射标准食材，因此不参与推荐与营养计算。
             </p>
           )}
-        <div className="inline-fields">
-          <label>
-            数量（可留空）
-            <input
-              aria-label="数量"
-              ref={amountInput}
-              type="number"
-              min="0"
-              max="1000000"
-              step="0.1"
-              placeholder="未知"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
-          <label>
-            单位
-            <select aria-label="单位" value={unit} onChange={(e) => setUnit(e.target.value)}>
-              <option>克</option>
-              {ingredient?.unitConversions.map((u) => (
-                <option key={u.unit}>{u.unit}</option>
+        <div className="inline-fields lot-quantity-fields">
+          <div className="lot-amount-field">
+            <label htmlFor="lot-amount">数量（可留空）</label>
+            <div className="quantity-stepper">
+              <button
+                type="button"
+                aria-label="减少数量"
+                disabled={busy || (amount !== '' && Number(amount) <= 0)}
+                onClick={() => stepAmount(-1)}
+              >
+                <Minus size={17} />
+              </button>
+              <input
+                id="lot-amount"
+                aria-label="数量"
+                ref={amountInput}
+                type="number"
+                min="0"
+                max="1000000"
+                step={amountStep}
+                placeholder="未知"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+              <button
+                type="button"
+                aria-label="增加数量"
+                disabled={busy || Number(amount) >= 1000000}
+                onClick={() => stepAmount(1)}
+              >
+                <Plus size={17} />
+              </button>
+            </div>
+            {unit === '个' && <p className="field-note">每次增减半个：0.5、1、1.5…</p>}
+          </div>
+          <fieldset className="lot-unit-field">
+            <legend>单位</legend>
+            <div className="unit-options" role="radiogroup" aria-label="单位">
+              {unitChoices.map((value, index) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={unit === value}
+                  key={value}
+                  disabled={busy}
+                  onClick={() => setUnit(value)}
+                  onKeyDown={(e) => {
+                    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key))
+                      return;
+                    e.preventDefault();
+                    const next =
+                      (index +
+                        (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) +
+                        unitChoices.length) %
+                      unitChoices.length;
+                    setUnit(unitChoices[next]);
+                    (e.currentTarget.parentElement?.children[next] as HTMLElement)?.focus();
+                  }}
+                >
+                  <span>{value}</span>
+                  <small>{value === '克' ? '按重量' : '按数量'}</small>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
         </div>
         {conversion && (
           <p className="notice">

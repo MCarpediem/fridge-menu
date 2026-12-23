@@ -1162,6 +1162,111 @@
   font-size: 13px;
   flex-shrink: 0;
 }
+.rough-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px 14px;
+}
+.rough-selection-actions .text-button {
+  padding: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lot-amount-field,
+.lot-unit-field {
+  min-width: 0;
+}
+.lot-editor .lot-quantity-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+.lot-amount-field > label,
+.lot-unit-field > legend {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+.quantity-stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid #dce3d9;
+  border-radius: 11px;
+  background: #fff;
+  padding: 3px;
+}
+.quantity-stepper:focus-within {
+  outline: 2px solid #6a977d;
+  outline-offset: 1px;
+}
+.quantity-stepper input {
+  text-align: center;
+  border: 0;
+  padding: 8px 4px;
+  border-radius: 0;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.quantity-stepper input:focus {
+  outline: none;
+}
+.quantity-stepper input::-webkit-inner-spin-button,
+.quantity-stepper input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.quantity-stepper button {
+  width: 36px;
+  min-width: 36px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: #f3f6ee;
+  color: #41674e;
+}
+.unit-options {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  min-height: 52px;
+  background: #eff3e9;
+  border: 1px solid #dfe6d7;
+  border-radius: 12px;
+}
+.unit-options > button {
+  flex: 1;
+  padding: 6px 12px;
+  flex-direction: column;
+  gap: 0;
+  color: #708064;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.unit-options > button small {
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.unit-options > button[aria-checked='true'] {
+  background: white;
+  border-color: #c9d8c1;
+  color: #35664f;
+  box-shadow: 0 2px 5px #30492b0d;
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .lot-editor .lot-quantity-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .rough-selection-actions {
+    gap: 2px;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
 @media (max-width: 420px) {
   .fridge-heading-actions {
     gap: 8px;

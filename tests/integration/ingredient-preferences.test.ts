@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FridgeDB, hydrateAccountSnapshot } from '../../src/db/database';
-import { toggleRoughIngredient } from '../../src/services/rough';
+import {
+  toggleRoughIngredient,
+  resetRoughIngredients,
+  restoreRoughIngredients,
+} from '../../src/services/rough';
 import { readIngredientUsage } from '../../src/services/ingredient-usage';
 import {
   deleteIngredientLots,
@@ -30,6 +34,23 @@ const lot = (id: string, ingredientId = 'beef'): Lot => ({
   revision: 0,
 });
 describe('常选习惯与可撤销的食材重置', () => {
+  it('粗略重置可撤销，保留习惯、精细库存和偏好，旧快照不覆盖新的清单', async () => {
+    await saveLot(lot('beef'), db);
+    await toggleRoughIngredient({ name: '鸡蛋', ingredientId: 'egg' }, db);
+    const before = await exportBackup(db);
+    const removed = await resetRoughIngredients(before.roughIngredients, db);
+    expect(await db.roughIngredients.count()).toBe(0);
+    const after = await exportBackup(db);
+    expect(after.inventoryLots).toEqual(before.inventoryLots);
+    expect(after.settings).toEqual(before.settings);
+    expect(after.ingredientUsage).toEqual(before.ingredientUsage);
+    await restoreRoughIngredients(removed, db);
+    expect(await db.roughIngredients.toArray()).toEqual(before.roughIngredients);
+    await toggleRoughIngredient({ name: '番茄', ingredientId: 'tomato' }, db);
+    await expect(resetRoughIngredients(before.roughIngredients, db)).rejects.toThrow('清单已变化');
+    await expect(restoreRoughIngredients(removed, db)).rejects.toThrow('已选择新的食材');
+    expect(await db.roughIngredients.count()).toBe(2);
+  });
   it('新录入拒绝组合与品牌杂项，旧重复项可一次移除且不增加习惯次数', async () => {
     for (const name of ['葱、姜', '配菜', '厨房纸', '李大厨牌子的炒菜料']) {
       await expect(toggleRoughIngredient({ name, ingredientId: null }, db)).rejects.toThrow(

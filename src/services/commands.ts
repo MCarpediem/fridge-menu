@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { lotSchema, conditionsSchema, menuSchema, quantity, backupSchema } from '../data/schema';
-import { roughMenuSchema, sourceRecipeSchema } from '../data/source-schema';
+import { roughMenuSchema, sourceRecipeSchema, roughIngredientSchema } from '../data/source-schema';
 import type { FridgeDB } from '../db/database';
 import * as storage from '../services/storage';
 import * as rough from '../services/rough';
@@ -58,6 +58,8 @@ const schemas = {
   loadDemo: empty,
   useInventoryForRough: empty,
   addInventoryNamesToRough: empty,
+  resetRoughIngredients: z.object({ expected: roughIngredientSchema.array().max(20000) }),
+  restoreRoughIngredients: z.object({ items: roughIngredientSchema.array().min(1).max(20000) }),
   saveMode: z.object({ mode: z.enum(['rough', 'fine']) }),
   toggleRoughIngredient: z.object({
     ingredient: z.object({
@@ -131,6 +133,16 @@ export async function executeCommand(
       return rough.useInventoryForRough(db);
     case 'addInventoryNamesToRough':
       return rough.addInventoryNamesToRough(db);
+    case 'resetRoughIngredients':
+      return rough.resetRoughIngredients(
+        (args as z.infer<typeof schemas.resetRoughIngredients>).expected,
+        db,
+      );
+    case 'restoreRoughIngredients':
+      return rough.restoreRoughIngredients(
+        (args as z.infer<typeof schemas.restoreRoughIngredients>).items,
+        db,
+      );
     case 'saveMode':
       return rough.saveMode((args as z.infer<typeof schemas.saveMode>).mode, db);
     case 'toggleRoughIngredient':

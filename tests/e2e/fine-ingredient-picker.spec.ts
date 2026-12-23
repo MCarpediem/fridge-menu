@@ -91,13 +91,16 @@ test('精细单行点选和重新选择保持数量单位与批次编辑可用',
   const editor = page.getByRole('dialog', { name: '给冰箱添点食材', exact: true });
   await editor.getByRole('button', { name: '番茄', exact: true }).click();
   await editor.getByLabel('数量', { exact: true }).fill('2');
-  await editor.getByLabel('单位', { exact: true }).selectOption('个');
+  await editor.getByRole('radio', { name: '个 按数量', exact: true }).click();
   await expect(editor).toContainText('本次数量约 300 克');
   await editor.getByRole('button', { name: '重新选择', exact: true }).click();
   await expect(editor.locator('.ingredient-category')).toHaveCount(7);
   await editor.getByRole('button', { name: '土豆', exact: true }).click();
-  await expect(editor.getByLabel('单位', { exact: true })).toHaveValue('克');
-  await editor.getByLabel('单位', { exact: true }).selectOption('个');
+  await expect(editor.getByRole('radio', { name: '克 按重量', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await editor.getByRole('radio', { name: '个 按数量', exact: true }).click();
   await editor.getByRole('button', { name: '加入我的食材', exact: true }).click();
   await page.goto('./#/inventory');
   await expect(page.locator('.ingredient-card strong')).toHaveText('360 克');

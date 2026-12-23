@@ -78,6 +78,12 @@ test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', a
   await page.getByRole('button', { name: '鸡蛋', exact: true }).click();
   await expect(page.getByText('已选 1 种')).toBeVisible();
   expect((payload as Backup).ingredientUsage.egg).toBe(1);
+  await page.getByRole('button', { name: '重置食材', exact: true }).click();
+  await expect(page.getByText('已选 0 种', { exact: true })).toBeVisible();
+  expect((payload as Backup).roughIngredients).toHaveLength(0);
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(page.getByText('已选 1 种', { exact: true })).toBeVisible();
+  expect((payload as Backup).ingredientUsage.egg).toBe(1);
   await page.reload();
   await expect(page.getByText('已选 1 种')).toBeVisible();
   await page.getByRole('button', { name: /^精细菜谱/ }).click();
