@@ -1,9 +1,10 @@
-import { ArrowRight, Clock3, Heart, RefreshCw, Utensils } from 'lucide-react';
+import { ArrowRight, Clock3, RefreshCw, Utensils } from 'lucide-react';
 import type { Menu } from '../domain/types';
 import { grams } from '../domain/types';
 import { ingredientMap } from '../data/catalog';
 import { fineMenuSizeText } from '../domain/meal-size';
 import { mealBalanceText } from '../domain/meal-balance';
+import { FavoriteButton } from './FavoriteButton';
 export function MenuCard({
   menu,
   index,
@@ -51,14 +52,14 @@ export function MenuCard({
           <i />
         </div>
         <span className="menu-number">MENU 0{index + 1}</span>
-        <button
-          className={`save-button ${saved ? 'saved' : ''}`}
-          aria-label={saved ? '取消收藏' : '收藏菜单'}
+        <FavoriteButton
+          className="save-button"
+          size={19}
+          saved={saved}
+          label={saved ? '取消收藏' : '收藏菜单'}
           disabled={stale}
-          onClick={onFavorite}
-        >
-          <Heart size={19} fill={saved ? 'currentColor' : 'none'} />
-        </button>
+          onToggle={onFavorite}
+        />
       </div>
       <div className="menu-card-body">
         <p className="eyebrow">

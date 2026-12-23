@@ -1,8 +1,9 @@
-import { ArrowRight, Heart, Utensils } from 'lucide-react';
+import { ArrowRight, Utensils } from 'lucide-react';
 import { ingredientMap } from '../data/catalog';
 import { ingredientKey } from '../domain/retrieval';
 import { menuFoodIngredients } from '../domain/rough-menus';
 import type { RoughMenu, SourceIngredient } from '../domain/source-types';
+import { FavoriteButton } from './FavoriteButton';
 export const sourceIngredientName = (i: Pick<SourceIngredient, 'ingredientId' | 'name'>) =>
   i.ingredientId ? ingredientMap[i.ingredientId]?.name || i.name : i.name;
 export function RoughMenuCard({
@@ -31,14 +32,12 @@ export function RoughMenuCard({
             ? `${menu.servings} 人 / ${menu.dishCount} 道菜${menu.containsStaple ? ' + 主食' : ''}`
             : `${menu.recipes.length} 道菜`}
         </p>
-        <button
-          className={`icon-button ${saved ? 'saved' : ''}`}
-          aria-label={saved ? '取消收藏整餐' : '收藏整餐'}
-          onClick={onFavorite}
+        <FavoriteButton
+          saved={saved}
+          label={saved ? '取消收藏整餐' : '收藏整餐'}
+          onToggle={onFavorite}
           disabled={stale}
-        >
-          <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
-        </button>
+        />
       </div>
       <h3>{menu.recipes.map((r) => r.name).join(' + ')}</h3>
       <div className="meal-coverage">

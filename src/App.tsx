@@ -12,7 +12,6 @@ import {
   Clock3,
   CookingPot,
   Heart,
-  History,
   Leaf,
   LoaderCircle,
   PackageOpen,
@@ -59,7 +58,6 @@ import {
   deleteIngredientLots,
   resetInventory,
   restoreRemovedInventory,
-  removeFavorite,
   exportBackup,
   favorite,
   loadDemo,
@@ -81,7 +79,12 @@ import type { RecipeMode, RoughIngredient, RoughMeal } from './domain/source-typ
 import { saveMode, useInventoryForRough } from './services/rough';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { RoughHome } from './pages/RoughHome';
-import { RoughPlanPage, RoughSaved, SourceLibrary, SourceRecipePage } from './pages/SourceLibrary';
+import {
+  RoughPlanPage,
+  SavedLibrary,
+  SourceLibrary,
+  SourceRecipePage,
+} from './pages/SourceLibrary';
 import { sourceRecipes } from './domain/retrieval';
 import { FineEmptyState } from './components/FineEmptyState';
 import { recommendAsync } from './services/recommend';
@@ -1170,15 +1173,7 @@ function FineInventory(s: State & { onAdd: () => void; onEdit: (lot: Lot) => voi
   );
 }
 function Saved(s: State) {
-  return s.mode === 'rough' ? (
-    <RoughSaved favorites={s.favorites} plans={s.roughMeals} action={s.action} />
-  ) : (
-    <FineSaved {...s} favorites={s.favorites.filter((f) => !f.sourceRecipe && !f.sourceMenu)} />
-  );
-}
-function FineSaved(s: State) {
-  const [tab, setTab] = useState('favorites'),
-    [detail, setDetail] = useState<Menu>();
+  const [detail, setDetail] = useState<Menu>();
   const navigate = useNavigate();
   async function reuse(ids: string[], servings: number) {
     const rs = ids.map((id) => recipeMap[id]);
@@ -1201,92 +1196,13 @@ function FineSaved(s: State) {
   }
   return (
     <>
-      <PageTitle
-        eyebrow="THE MEALS YOU WANT TO REMEMBER"
-        title="留住喜欢的味道"
-        description="收藏一套好搭配，下次吃饭少一份纠结。"
+      <SavedLibrary
+        favorites={s.favorites}
+        plans={s.roughMeals}
+        finePlans={s.plans}
+        action={s.action}
+        onReuseFine={reuse}
       />
-      <div className="tabs">
-        <button aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}>
-          <Heart size={17} />
-          我的收藏 <span>{s.favorites.length}</span>
-        </button>
-        <button aria-pressed={tab === 'history'} onClick={() => setTab('history')}>
-          <History size={17} />
-          最近菜单 <span>{Math.min(s.plans.length, 30)}</span>
-        </button>
-      </div>
-      {tab === 'favorites' ? (
-        s.favorites.length ? (
-          <div className="saved-grid">
-            {s.favorites.map((f) => (
-              <article className="panel saved-card" key={f.id}>
-                <div className="saved-card-icon">🍱</div>
-                <p className="eyebrow">{f.servings} 人份 · 收藏的搭配</p>
-                <h3>{f.recipeIds.map((id) => recipeMap[id]?.name || '已移除菜谱').join(' + ')}</h3>
-                <p className="field-note">再次使用会按当前条件核对热量、时间与库存。</p>
-                <button className="primary" onClick={() => reuse(f.recipeIds, f.servings)}>
-                  重新使用 <ArrowRight size={16} />
-                </button>
-                <button
-                  className="text-button"
-                  onClick={() => s.action(() => removeFavorite(f.id), '已取消收藏')}
-                >
-                  取消收藏
-                </button>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="empty-state">
-            <Heart size={42} strokeWidth={1.3} />
-            <h2>喜欢的搭配，值得再吃一次</h2>
-            <p>在推荐菜单上点击爱心，就能在这里找到它。</p>
-            <Link className="primary" to="/">
-              去搭配今天的菜单
-            </Link>
-          </div>
-        )
-      ) : s.plans.length ? (
-        <div className="history-list">
-          {s.plans.slice(0, 30).map((p) => (
-            <article className="panel history-card" key={p.id}>
-              <span className={`history-status status-${p.status}`}>
-                {p.status === 'planned' ? '待开饭' : p.status === 'completed' ? '已完成' : '已撤销'}
-              </span>
-              <div>
-                <Link to={`/plans/${p.id}`}>
-                  <h3>{p.snapshot.recipes.map((r) => r.name).join(' + ')}</h3>
-                </Link>
-                <p>
-                  {new Date(p.createdAt).toLocaleString('zh-CN')} · {p.snapshot.servings} 人份 · 约{' '}
-                  {Math.round(p.snapshot.kcal / p.snapshot.servings)} 千卡 / 人
-                </p>
-              </div>
-              <Link className="secondary" to={`/plans/${p.id}`}>
-                查看 <ChevronRight size={15} />
-              </Link>
-              <button
-                className="text-button"
-                onClick={() =>
-                  reuse(
-                    p.snapshot.recipes.map((r) => r.id),
-                    p.snapshot.servings,
-                  )
-                }
-              >
-                再做一餐
-              </button>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <History size={42} />
-          <h2>第一餐，正等着开场</h2>
-          <p>保存计划和完成做饭后，记录会出现在这里。</p>
-        </div>
-      )}
       {detail && (
         <Modal title="按当前条件重新核对的菜单" onClose={() => setDetail(undefined)} wide>
           <MenuDetail menu={detail} />
@@ -1520,16 +1436,7 @@ function SettingsPage(s: State) {
               {sourceRecipes.length} 道有出处菜谱 · {selectableIngredients.length} 项食材 ·{' '}
               {recipes.length} 道精细开发配方
             </p>
-            <p className="notice">
-              粗略菜谱保留 HowToCook
-              原文出处，不计算热量。精细配方与营养估值仍待人工审核，正式营养发布校验会阻止未经审核的数据上线。
-            </p>
-            <p className="field-note">
-              热量按可食部与投入食用油估算。不是医学营养方案。计划使用日期不代表食品安全判断。
-            </p>
-            <p className="field-note">
-              账号数据需要联网读取和保存。界面只保留本次查看所需的内存数据，不使用浏览器数据库持久保存。
-            </p>
+            <p className="field-note">热量和用时为估算，按实际情况调整。</p>
           </section>
           <section className="panel settings-panel danger-zone">
             <h2>

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BookOpen, Check, ExternalLink, Heart, Search } from 'lucide-react';
-import type { Favorite } from '../domain/types';
+import type { Favorite, Plan } from '../domain/types';
+import { recipeMap } from '../data/catalog';
+import { removeFavorite } from '../services/storage';
+import { FavoriteButton } from '../components/FavoriteButton';
 import type { RoughIngredient, RoughMeal, RoughMenu, SourceRecipe } from '../domain/source-types';
 import { retrieveRecipes, sourceRecipeMap, sourceRecipes } from '../domain/retrieval';
 import { SourceRecipeDetail } from '../components/SourceRecipeDetail';
 import { SourceCard } from './RoughHome';
 import {
   favoriteSourceRecipe,
-  favoriteRoughMenu,
   planRoughMenu,
   planRoughMeal,
   completeRoughMeal,
@@ -101,10 +103,6 @@ export function SourceLibrary({ selected, favorites, action }: Props) {
           <p>试试更短的菜名、食材，或取消「主食材已选齐」筛选。</p>
         </div>
       )}
-      <p className="field-note source-library-note">
-        基于固定版本原文，配料和步骤随应用本地加载，可离线查阅。来源许可为
-        Unlicense；不使用原文的热量估值，不将开源出处视为项目营养审核。
-      </p>
     </>
   );
 }
@@ -139,13 +137,14 @@ export function SourceRecipePage({ favorites, action }: Pick<Props, 'favorites' 
       <section className="panel plan-panel">
         <SourceRecipeDetail recipe={recipe} />
         <div className="source-detail-actions">
-          <button
+          <FavoriteButton
             className="secondary"
-            onClick={() => action(() => favoriteSourceRecipe(recipe), '收藏已更新')}
-          >
-            <Heart size={17} fill={saved ? 'currentColor' : 'none'} />
-            {saved ? '取消收藏菜谱' : '收藏菜谱'}
-          </button>
+            size={17}
+            showText
+            saved={saved}
+            label={saved ? '取消收藏菜谱' : '收藏菜谱'}
+            onToggle={() => action(() => favoriteSourceRecipe(recipe), '收藏已更新')}
+          />
           <button
             className="primary"
             onClick={() =>
@@ -227,39 +226,50 @@ export function RoughPlanPage({ plans, action }: { plans: RoughMeal[]; action: A
     </>
   );
 }
-export function RoughSaved({
+export function SavedLibrary({
   favorites,
   plans,
   action,
+  finePlans = [],
+  onReuseFine,
 }: {
   favorites: Favorite[];
   plans: RoughMeal[];
   action: Action;
+  finePlans?: Plan[];
+  onReuseFine?: (ids: string[], servings: number) => void;
 }) {
   const [tab, setTab] = useState('favorites'),
     [menuDetail, setMenuDetail] = useState<RoughMenu>();
   const navigate = useNavigate();
   const saved = favorites.filter((f) => f.sourceRecipe);
   const menus = favorites.filter((f) => f.sourceMenu);
+  const fine = favorites.filter((f) => !f.sourceRecipe && !f.sourceMenu);
+  const history = [
+    ...plans.map((plan) => ({ kind: 'rough' as const, plan })),
+    ...finePlans.map((plan) => ({ kind: 'fine' as const, plan })),
+  ]
+    .sort((a, b) => b.plan.createdAt.localeCompare(a.plan.createdAt))
+    .slice(0, 30);
   return (
     <>
       <div className="page-title">
         <div>
           <p className="eyebrow">GOOD FLAVOURS, WORTH KEEPING</p>
           <h1>留住喜欢的味道</h1>
-          <p>粗略菜谱的收藏和做饭记录。精细菜单可切换模式查看。</p>
+          <p>喜欢的菜谱和搭配，都在这里。</p>
         </div>
       </div>
       <div className="tabs">
         <button aria-pressed={tab === 'favorites'} onClick={() => setTab('favorites')}>
-          收藏菜谱与整餐 <span>{saved.length + menus.length}</span>
+          收藏菜谱与整餐 <span>{favorites.length}</span>
         </button>
         <button aria-pressed={tab === 'history'} onClick={() => setTab('history')}>
-          最近做饭 <span>{Math.min(plans.length, 30)}</span>
+          最近做饭 <span>{history.length}</span>
         </button>
       </div>
       {tab === 'favorites' ? (
-        saved.length || menus.length ? (
+        favorites.length ? (
           <div className="saved-grid">
             {menus.map((f) => (
               <article className="panel saved-card" key={f.id}>
@@ -285,7 +295,7 @@ export function RoughSaved({
                 </button>
                 <button
                   className="text-button"
-                  onClick={() => action(() => favoriteRoughMenu(f.sourceMenu!), '已取消整餐收藏')}
+                  onClick={() => action(() => removeFavorite(f.id), '已取消整餐收藏')}
                 >
                   取消整餐收藏
                 </button>
@@ -306,7 +316,22 @@ export function RoughSaved({
                 </Link>
                 <button
                   className="text-button"
-                  onClick={() => action(() => favoriteSourceRecipe(f.sourceRecipe!), '已取消收藏')}
+                  onClick={() => action(() => removeFavorite(f.id), '已取消收藏')}
+                >
+                  取消收藏
+                </button>
+              </article>
+            ))}
+            {fine.map((f) => (
+              <article className="panel saved-card" key={f.id}>
+                <p className="eyebrow">精细搭配 · {f.servings} 人份</p>
+                <h3>{f.recipeIds.map((id) => recipeMap[id]?.name || '已移除菜谱').join(' + ')}</h3>
+                <button className="primary" onClick={() => onReuseFine?.(f.recipeIds, f.servings)}>
+                  重新使用
+                </button>
+                <button
+                  className="text-button"
+                  onClick={() => action(() => removeFavorite(f.id), '已取消收藏')}
                 >
                   取消收藏
                 </button>
@@ -322,22 +347,54 @@ export function RoughSaved({
             </Link>
           </div>
         )
-      ) : plans.length ? (
+      ) : history.length ? (
         <div className="history-list">
-          {plans.slice(0, 30).map((p) => (
-            <article className="panel history-card" key={p.id}>
-              <span className={`history-status status-${p.status}`}>
-                {p.status === 'completed' ? '已完成' : '待开饭'}
-              </span>
-              <div>
-                <h3>{p.menu ? p.menu.recipes.map((r) => r.name).join(' + ') : p.recipe.name}</h3>
-                <p>{new Date(p.createdAt).toLocaleString('zh-CN')} · 粗略菜谱 · 不记录消耗分量</p>
-              </div>
-              <Link to={`/rough-plans/${p.id}`} className="secondary">
-                查看记录
-              </Link>
-            </article>
-          ))}
+          {history.map((entry) => {
+            const p = entry.plan;
+            const title =
+              entry.kind === 'rough'
+                ? entry.plan.menu
+                  ? entry.plan.menu.recipes.map((r) => r.name).join(' + ')
+                  : entry.plan.recipe.name
+                : entry.plan.snapshot.recipes.map((r) => r.name).join(' + ');
+            return (
+              <article className="panel history-card" key={`${entry.kind}:${p.id}`}>
+                <span className={`history-status status-${p.status}`}>
+                  {p.status === 'completed'
+                    ? '已完成'
+                    : p.status === 'cancelled'
+                      ? '已撤销'
+                      : '待开饭'}
+                </span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>
+                    {new Date(p.createdAt).toLocaleString('zh-CN')} ·{' '}
+                    {entry.kind === 'rough' ? '粗略菜谱' : '精细菜谱'}
+                  </p>
+                </div>
+                <Link
+                  to={`${entry.kind === 'rough' ? '/rough-plans/' : '/plans/'}${p.id}`}
+                  className="secondary"
+                >
+                  查看记录
+                </Link>
+                {entry.kind === 'fine' && (
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      onReuseFine?.(
+                        entry.plan.snapshot.recipes.map((r) => r.id),
+                        entry.plan.snapshot.servings,
+                      )
+                    }
+                  >
+                    再做一餐
+                  </button>
+                )}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="empty-state">

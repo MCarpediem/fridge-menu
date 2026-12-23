@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Heart, Plus, Search, Sprout, Undo2, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Plus, Search, Sprout, Undo2, X } from 'lucide-react';
 import { searchIngredients, findIngredientsByName } from '../data/catalog';
 import { ingredientKey, retrieveRecipes, sourceRecipes } from '../domain/retrieval';
 import type { RoughIngredient, RoughMenu } from '../domain/source-types';
@@ -25,6 +25,7 @@ import { requiredDishCount } from '../domain/meal-size';
 import { IngredientPicker } from '../components/IngredientPicker';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { readIngredientUsage } from '../services/ingredient-usage';
+import { FavoriteButton } from '../components/FavoriteButton';
 type Action = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 export function RoughHome({
   selected,
@@ -511,14 +512,12 @@ export function SourceCard({
         <span className="eyebrow">
           {recipe.category} · {recipe.source.name}
         </span>
-        <button
-          className={`icon-button ${saved ? 'saved' : ''}`}
-          aria-label={saved ? '取消收藏菜谱' : '收藏菜谱'}
+        <FavoriteButton
+          saved={saved}
+          label={saved ? '取消收藏菜谱' : '收藏菜谱'}
           disabled={disabled}
-          onClick={onFavorite}
-        >
-          <Heart size={18} fill={saved ? 'currentColor' : 'none'} />
-        </button>
+          onToggle={onFavorite}
+        />
       </div>
       <h3>{recipe.name}</h3>
       <p className="source-card-ingredients">

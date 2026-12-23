@@ -91,6 +91,27 @@ test('Pages 云端邮箱登录、修改、刷新恢复，不依赖本地 API', a
   await page.getByRole('button', { name: /展开其余/ }).click();
   await page.getByRole('button', { name: '移除鸡蛋', exact: true }).click();
   await expect(page.getByRole('button', { name: '移除鸡蛋', exact: true })).toHaveCount(0);
+  await page.goto('http://127.0.0.1:4174/fridge-menu/#/recipes');
+  const recipe = page.locator('.source-card').first();
+  const recipeName = await recipe.locator('h3').innerText();
+  await recipe.getByRole('button', { name: '收藏菜谱', exact: true }).click();
+  await expect(recipe.getByRole('button', { name: '取消收藏菜谱', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect((payload as Backup).favorites).toHaveLength(1);
+  await page.goto('http://127.0.0.1:4174/fridge-menu/#/favorites');
+  await expect(page.locator('.saved-card h3')).toHaveText(recipeName);
+  await page.reload();
+  await expect(page.locator('.saved-card h3')).toHaveText(recipeName);
+  await page.getByRole('button', { name: /^粗略菜谱/ }).click();
+  await expect(page.locator('.saved-card h3')).toHaveText(recipeName);
+  await page.getByRole('button', { name: /^精细菜谱/ }).click();
+  await expect(page.getByRole('button', { name: /^精细菜谱/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.goto('http://127.0.0.1:4174/fridge-menu/');
   await page.getByRole('button', { name: '重置食材', exact: true }).click();
   await expect(page.getByRole('button', { name: '添加我的食材', exact: true })).toBeVisible();
   expect((payload as Backup).inventoryLots).toHaveLength(0);
